@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import struct
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -66,12 +67,14 @@ def parse_bookmarks(data: dict, browser: str, profile: str) -> list[Item]:
 def load_bookmarks(profile_dir: Path, browser: str) -> list[Item]:
     src = profile_dir / "Bookmarks"
     if not src.is_file():
+        warnings.warn(f"Chromium bookmarks missing: {src}", stacklevel=2)
         return []
     try:
         with temp_copy(src) as (copy,):
             assert copy is not None
             data = json.loads(copy.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        warnings.warn(f"Cannot read Chromium bookmarks {src}: {type(exc).__name__}", stacklevel=2)
         return []
     return parse_bookmarks(data, browser, profile_dir.name)
 
@@ -110,6 +113,7 @@ class _Tab:
 def iter_commands(data: bytes):
     """Yield ``(command_id, payload)`` for each well-formed record; stop at truncation."""
     if len(data) < 8 or data[:4] != b"SNSS":
+        warnings.warn("Invalid SNSS session header", stacklevel=2)
         return
     pos = 8  # magic + int32 version
     n = len(data)
@@ -117,6 +121,7 @@ def iter_commands(data: bytes):
         (size,) = struct.unpack_from("<H", data, pos)
         pos += 2
         if size < 1 or pos + size > n:
+            warnings.warn("Truncated or malformed SNSS session record", stacklevel=2)
             return
         cmd = data[pos]
         yield cmd, data[pos + 1:pos + size]
@@ -236,6 +241,7 @@ def parse_session_bytes(data: bytes) -> list[dict]:
                 hi, lo = pk.uint64(), pk.uint64()
                 group_names[(hi, lo)] = pk.string16()
         except (ValueError, struct.error):
+            warnings.warn(f"Malformed SNSS command {cmd} skipped", stacklevel=2)
             continue  # a malformed record must not abort the whole parse
 
     result: list[dict] = []
@@ -276,10 +282,12 @@ def load_tabs(profile_dir: Path, browser: str) -> list[Item]:
             with temp_copy(path) as (copy,):
                 assert copy is not None
                 raw = copy.read_bytes()
-        except OSError:
+        except OSError as exc:
+            warnings.warn(f"Cannot read Chromium session {path}: {type(exc).__name__}", stacklevel=2)
             continue
         tabs = parse_session_bytes(raw)
         if not tabs:
+            warnings.warn(f"No tabs recovered from {path}; trying older sessions if present", stacklevel=2)
             continue
         return [
             Item(kind=KIND_TAB, browser=browser, profile=profile_dir.name, url=t["url"],

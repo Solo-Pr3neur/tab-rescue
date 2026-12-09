@@ -5,16 +5,17 @@ The destinations, the project registry and the model backends are yt-extract's (
 copied), so tabs and YouTube videos land in the same inboxes and knowledge fields:
 
   integrate  -> <repo>/TAB-INBOX.md of a current project (star-sort projects.json + discovered repos)
-  backlog    -> vault Next/Dev - Backlog.md          practice -> vault Next/Dev - Practice.md
+  backlog    -> vault Next/Dev - Backlog.md          practice -> linked learning record and practice index
   venture-os -> <module>/TAB-INBOX.md                intake   -> yt-extract's idea queue -> Coda
   learn      -> vault Knowledge/Reading/<field>.md (depth / bridge / breadth)
-  reference  -> out/reference-bookmarks.html, one folder per target (import into the browser)
+  reference  -> out/reference-bookmarks.html, consolidated reference shelves (import into the browser)
   drop       -> nothing; the tab can be closed
 
 Noise found by the analysis (duplicates, search/login/internal pages, tabs already bookmarked) is
 proposed as `drop` without a model call. Everything else goes to the model in batches of titles,
 hosts and URL paths (never page content, never query strings). Titles on private hosts (mail,
-banking, payments) are withheld. Only Claude or a local Ollama model may be used, as in yt-extract.
+banking, payments) are withheld. Automated calls allow only Claude or local Ollama, as in yt-extract;
+the explicit file handoff in handoff.py lets the user's current assistant propose routes without a backend call.
 Suggestions are cached in <out>/routes.json by kind + normalised URL, so a re-scan only routes new
 items.
 """
@@ -30,6 +31,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
+
+from . import reconcile
 
 REPO = Path(__file__).resolve().parent.parent
 CONFIG = REPO / "tab-rescue.toml"
@@ -58,14 +61,24 @@ DEFAULTS = {
     },
     # Knowledge fields folded into a broader one (old name = new name). Applied to the proposals.
     "merge_fields": {},
+    "reference_folders": {},
     "private_hosts": [r"^mail\.", r"^outlook\.", r"^webmail\.", r"bank", r"^(.+\.)?paypal\.",
                       r"^(.+\.)?revolut\.", r"^(.+\.)?wise\.com$", r"^(.+\.)?stripe\.com$"],
+    # Filing preferences you confirmed in earlier runs. Every routing request (model or assistant
+    # handoff) starts with them; they are guidance for proposals, never automatic approvals.
+    "preferences": [],
+    # Tabs that are a workspace you keep open, not clutter: a tab group name or a host regex.
+    # They are proposed as "keep" like pinned tabs and never count towards cleanup.
+    "keep_open": {"groups": [], "hosts": []},
+    "star_sort": "~/Dev/projects/star-sort",
+    "firefox_profile": "",       # profile to verify bookmarks in; empty = the scanned Firefox profile
 }
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["routes"],
     "properties": {"routes": {"type": "array", "items": {
         "type": "object", "additionalProperties": False,
-        "required": ["i", "route", "target", "field", "mode", "bridge_to", "next_step", "why", "one_liner"],
+        "required": ["i", "route", "target", "field", "mode", "bridge_to", "next_step", "why", "one_liner",
+                     "related_projects"],
         "properties": {
             "i": {"type": "integer"},
             "route": {"type": "string", "enum": list(ROUTES)},
@@ -76,6 +89,7 @@ SCHEMA = {
             "next_step": {"type": "string"},
             "why": {"type": "string"},
             "one_liner": {"type": "string"},
+            "related_projects": {"type": "array", "items": {"type": "string"}},
         }}}},
 }
 
@@ -88,6 +102,14 @@ def load_config(path: Path | None = None) -> dict:
     if p.exists():
         cfg.update(tomllib.loads(p.read_text(encoding="utf-8")))
     return cfg
+
+
+def reference_target(target: str, folders: dict[str, str] | None = None) -> str:
+    """Consolidate an old reference path without changing its recorded routing decision."""
+    for source in sorted(folders or {}, key=len, reverse=True):
+        if target == source or target.startswith(source + " / "):
+            return folders[source]
+    return target
 
 
 def yt_extract(cfg: dict) -> SimpleNamespace:
@@ -162,8 +184,9 @@ def noise_reason(it: dict) -> str:
     if it.get("pinned"):
         return ""
     if it["kind"] == "tab" and it["rec"] == "close":
-        return it["reason"]
-    if it["kind"] == "bookmark" and it.get("dup_group") and not it.get("dup_primary"):
+        from .analyze import R_EMPTY
+        if it.get("temp_reasons") == [R_EMPTY] and not it.get("dup_group") and not it.get("bookmarked"):
+            return ""
         return it["reason"]
     if not it["norm_url"].startswith(("http:", "https:")):
         return "not a web page"
@@ -209,6 +232,12 @@ def describe(i: int, it: dict, private: list[str], stack: dict | None = None) ->
     for k in ("group", "folder"):
         if it.get(k):
             d[k] = it[k]
+    if it.get("sources"):
+        d["sources"] = [
+            {k: (("(private)" if is_private(it["host"], private) else source[k][:160]) if k == "title" else source[k])
+             for k in ("kind", "title", "group", "folder") if source.get(k)}
+            for source in it["sources"]
+        ]
     svc = stack_service(it["host"], stack or {}, parts.path)
     if svc:
         d["stack"] = svc
@@ -227,10 +256,14 @@ def used(cache: dict) -> dict[str, list[str]]:
 
 
 def user_prompt(batch: list[dict], ctx: Context, private: list[str], seen: dict | None = None,
-                stack: dict | None = None) -> str:
+                stack: dict | None = None, preferences: list[str] | None = None) -> str:
     seen = seen or {"fields": [], "backlog": [], "reference": []}
     new_fields = [f for f in seen["fields"] if f not in ctx.fields]
-    out = ["## Projects (id: description; needs)"]
+    out = []
+    if preferences:
+        out += ["## The reader's confirmed filing preferences (apply them; they outrank your own guesses)"]
+        out += [f"- {p}" for p in preferences] + [""]
+    out += ["## Projects (id: description; needs)"]
     out += [f"- {p['id']}: {p['label']}" + (f"; needs: {', '.join(p['needs'][:20])}" if p["needs"] else "")
             for p in ctx.projects]
     out += ["", "## Venture OS modules"] + [f"- {m}: {d}" for m, d in ctx.modules.items()]
@@ -283,7 +316,10 @@ def clean(r: dict, ctx: Context) -> dict:
             mode, bridge = "depth", ""
     else:
         fld, mode, bridge = "", "", ""
+    related = r.get("related_projects", [])
+    related = sorted({p for p in related if isinstance(p, str) and p in ctx.project_ids and p != target}) if isinstance(related, list) else []
     return {"route": route, "target": target, "field": fld, "mode": mode, "bridge_to": bridge,
+            "related_projects": related,
             "next_step": "" if route in ("drop", "reference") else str(r.get("next_step", "")).strip(),
             "why": str(r.get("why", "")).strip(),
             "one_liner": str(r.get("one_liner", "")).strip() if route == "intake" else ""}
@@ -303,7 +339,18 @@ def is_video(it: dict) -> bool:
 
 def is_self(it: dict) -> bool:
     """The review page itself, open while you use it."""
-    return it["url"].startswith("file://") and it["url"].split("#")[0].endswith("/review.html") and "tab-rescue" in it["url"]
+    url = it.get("url", "")
+    return url.startswith("file://") and url.split("#")[0].endswith("/review.html") and "tab-rescue" in url
+
+
+def kept_open(it: dict, cfg: dict | None) -> bool:
+    """A tab in a workspace the reader keeps open (tab-rescue.toml [keep_open])."""
+    rules = (cfg or {}).get("keep_open") or {}
+    if it.get("kind") != "tab":
+        return False
+    groups = {g.casefold() for g in rules.get("groups", [])}
+    return (bool(it.get("group")) and it["group"].casefold() in groups) or \
+        any(re.search(p, it.get("host", "")) for p in rules.get("hosts", []))
 
 
 def suggestion(it: dict, cache: dict, cfg: dict | None = None, ctx: Context | None = None) -> dict | None:
@@ -312,6 +359,8 @@ def suggestion(it: dict, cache: dict, cfg: dict | None = None, ctx: Context | No
     if it["kind"] == "tab" and (it.get("pinned") or is_self(it)):
         why = "pinned tab: stays open" if it.get("pinned") else "this review page: stays open while you use it"
         return {"route": "keep", "target": "", "why": why, "fixed": True}
+    if kept_open(it, cfg):
+        return {"route": "keep", "target": "", "why": "kept-open workspace (tab-rescue.toml keep_open)", "fixed": True}
     reason = noise_reason(it)
     if reason:
         return {"route": "drop", "target": "", "why": reason, "noise": True, "category": noise_category(reason)}
@@ -333,7 +382,7 @@ def suggestion(it: dict, cache: dict, cfg: dict | None = None, ctx: Context | No
     if areas and sg["route"] not in ("drop", "keep") and is_video(it):
         area = AREA_OF.get(sg["route"], "dump")
         area = area if area in areas else ("dump" if "dump" in areas else next(iter(areas)))
-        sg = {"route": "video", "target": area, "next_step": sg.get("next_step", ""), "why": sg.get("why", "")}
+        sg = {**sg, "route": "video", "target": area, "field": "", "mode": "", "bridge_to": ""}
     return sg
 
 
@@ -351,11 +400,12 @@ def suggestions(items: list[dict], cache: dict, cfg: dict | None = None, ctx: Co
         if sg and sg["route"] == "reference":
             svc = stack_service(it["host"], stack, urlsplit(it["url"]).path)
             if svc in stack and stack[svc]["console"]:
-                sg = {"route": "drop", "target": "", "noise": True, "category": "Stack console pages",
-                      "why": f"the Stack folder keeps one {svc} link ({stack[svc]['console']}); this page is inside it"}
+                note = f"; proposal note: {sg['why']}" if sg.get("why") else ""
+                sg = {**sg, "route": "drop", "target": "", "noise": True, "category": "Stack console pages",
+                      "why": f"the Stack folder keeps one {svc} link ({stack[svc]['console']}); this page is inside it{note}"}
             elif re.search(CONSOLE_HOST, it["host"]):
                 if it["host"] in seen_console:
-                    sg = {"route": "drop", "target": "", "noise": True, "category": "Same console twice",
+                    sg = {**sg, "route": "drop", "target": "", "noise": True, "category": "Same console twice",
                           "why": f"another page of {it['host']}; one bookmark of it is kept"}
                 seen_console.add(it["host"])
         out.append(sg)
@@ -381,22 +431,33 @@ def write_json(p: Path, data: dict) -> None:
     tmp.replace(p)
 
 
-def todo(items: list[dict], cache: dict) -> list[dict]:
+def todo(items: list[dict], cache: dict, cfg: dict | None = None) -> list[dict]:
     """Items still waiting for the model, one per key, ordered so related items share a batch."""
     seen, out = set(), []
+    provenance = reconcile.sources(items)
     for it in items:
         k = key(it)
-        if k in seen or k in cache or noise_reason(it) or (it.get("pinned") and it["kind"] == "tab"):
+        if k in seen or k in cache or noise_reason(it) or (it.get("pinned") and it["kind"] == "tab") \
+                or kept_open(it, cfg):
             continue
         seen.add(k)
-        out.append(it)
+        out.append({**it, "sources": provenance[it["norm_url"]]})
     out.sort(key=lambda it: (it.get("group") or "~", it.get("folder") or "~", it["host"]))
     return out
 
 
+def cache_entry(it: dict, answer: dict, ctx: Context, model: str, stack: dict) -> dict:
+    r = clean(answer, ctx)
+    svc = stack_service(it["host"], stack, urlsplit(it["url"]).path)
+    if svc and r["route"] == "reference":
+        r["target"] = f"Stack / {svc}"
+    return {**r, "model": model, "date": _dt.date.today().isoformat(),
+            "source_fingerprint": reconcile.fingerprint(it["sources"])}
+
+
 def route_items(items: list[dict], ctx: Context, be, cache_path: Path, *, batch: int = 50,
                 private: list[str] | None = None, limit: int | None = None, stack: dict | None = None,
-                redo: str | None = None, log=print) -> tuple[int, int]:
+                redo: str | None = None, log=print, cfg: dict | None = None) -> tuple[int, int]:
     """Ask the model for every unrouted item; returns (routed, failed). The cache is saved per batch.
 
     Batches run one after another: each one sees the fields, backlog names and reference folders the
@@ -408,16 +469,15 @@ def route_items(items: list[dict], ctx: Context, be, cache_path: Path, *, batch:
     if redo:
         drop = {key(it) for it in items if re.search(redo, it["host"]) or re.search(redo, it["url"])}
         cache = {k: v for k, v in cache.items() if k not in drop}
-    pending = todo(items, cache)
+    pending = todo(items, cache, cfg)
     if limit is not None:
         pending = pending[:limit]
     batches = [pending[i:i + batch] for i in range(0, len(pending), batch)]
     log(f"[route] {len(pending)} items to route in {len(batches)} batches · {len(ctx.projects)} projects · "
         f"{len(ctx.fields)} fields · model {be.alias}")
-    today = _dt.date.today().isoformat()
     routed = failed = 0
     for n, b in enumerate(batches, 1):
-        res = be.run(SYSTEM, user_prompt(b, ctx, private, used(cache), stack), SCHEMA)
+        res = be.run(SYSTEM, user_prompt(b, ctx, private, used(cache), stack, (cfg or {}).get("preferences")), SCHEMA)
         if not res.data:
             failed += len(b)
             log(f"  batch {n}/{len(batches)}: FAILED {res.error[:200]}")
@@ -428,11 +488,7 @@ def route_items(items: list[dict], ctx: Context, be, cache_path: Path, *, batch:
             if i not in by_i:
                 missing += 1
                 continue
-            r = clean(by_i[i], ctx)
-            svc = stack_service(it["host"], stack, urlsplit(it["url"]).path)
-            if svc and r["route"] == "reference":      # every console of a stack service in one place
-                r["target"] = f"Stack / {svc}"
-            cache[key(it)] = {**r, "model": be.alias, "date": today}
+            cache[key(it)] = cache_entry(it, by_i[i], ctx, be.alias, stack)
             routed += 1
         failed += missing
         write_json(cache_path, cache)

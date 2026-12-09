@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import warnings
 from pathlib import Path
 
 from .lz4 import read_mozlz4, LZ4Error
@@ -63,9 +64,24 @@ def load_tabs(profile_dir: Path) -> list[Item]:
             continue
         try:
             return parse_session(read_session_file(path), profile_dir.name)
-        except (OSError, LZ4Error, ValueError):
+        except (OSError, LZ4Error, ValueError) as exc:
+            warnings.warn(f"Cannot read Firefox session {path}: {type(exc).__name__}", stacklevel=2)
             continue
+    warnings.warn(f"No readable Firefox session in {profile_dir}", stacklevel=2)
     return []
+
+
+def untitled(title: str | None, url: str) -> bool:
+    """No usable title: empty, or just the address again (imported bookmark files often do this)."""
+    t = (title or "").strip().rstrip("/").lower()
+    return not t or t == url.strip().rstrip("/").lower()
+
+
+def best_title(btitle: str | None, ptitle: str | None, url: str) -> str:
+    """The bookmark's own title, or the page title Firefox remembers from history when it has none."""
+    if untitled(btitle, url) and not untitled(ptitle, url):
+        return ptitle or ""
+    return btitle or ptitle or ""
 
 
 def read_bookmarks_db(db_path: Path, profile: str) -> list[Item]:
@@ -103,7 +119,7 @@ def read_bookmarks_db(db_path: Path, profile: str) -> list[Item]:
                 cache[parent] = folder_path(parent)
             items.append(Item(
                 kind=KIND_BOOKMARK, browser="firefox", profile=profile, url=url,
-                title=btitle or ptitle or "", folder=cache[parent],
+                title=best_title(btitle, ptitle, url), folder=cache[parent],
                 added_ms=int(added // 1000) if isinstance(added, int) and added > 0 else None,
             ))
         return items
@@ -114,10 +130,12 @@ def read_bookmarks_db(db_path: Path, profile: str) -> list[Item]:
 def load_bookmarks(profile_dir: Path) -> list[Item]:
     src = profile_dir / "places.sqlite"
     if not src.is_file():
+        warnings.warn(f"Firefox bookmarks missing: {src}", stacklevel=2)
         return []
     try:
         with temp_copy(src, profile_dir / "places.sqlite-wal") as (db, _wal):
             assert db is not None
             return read_bookmarks_db(db, profile_dir.name)
-    except sqlite3.Error:
+    except (OSError, sqlite3.Error) as exc:
+        warnings.warn(f"Cannot read Firefox bookmarks {src}: {type(exc).__name__}", stacklevel=2)
         return []

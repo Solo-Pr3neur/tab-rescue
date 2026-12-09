@@ -5,8 +5,11 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
+from . import reconcile, learning
+from .apply import DECISION_FIELDS, decision_details
 from .model import Item, KIND_TAB
 from .route import REPO, key, load_config, read_json, suggestions
 
@@ -16,8 +19,9 @@ MARKER = "/*__TAB_RESCUE_DATA__*/null"
 
 def scan_id(items: list[Item]) -> str:
     h = hashlib.sha1()
-    for i in sorted(it.id for it in items):
-        h.update(i.encode())
+    for it in sorted(items, key=lambda it: it.id):
+        context = {k: getattr(it, k) for k in ("id", "title", "folder", "group", "pinned", "profile_path")}
+        h.update(json.dumps(context, sort_keys=True, ensure_ascii=False).encode())
     return h.hexdigest()[:10]
 
 
@@ -35,6 +39,10 @@ def compact_suggestion(sg: dict | None) -> dict | None:
             d[short] = sg[k]
     if sg.get("noise"):
         d["z"] = 1
+    if sg.get("related_projects"):
+        d["related_projects"] = sg["related_projects"]
+    if sg.get("model"):
+        d["model"] = sg["model"]
     return d
 
 
@@ -45,6 +53,8 @@ def compact_item(it, sg: dict | None = None, applied: dict | None = None, ex: di
         "k": "t" if it["kind"] == KIND_TAB else "b", "br": it["browser"], "pr": it["profile"], "w": it["window"],
         "c": it["cluster"], "r": it["rec"], "y": it["reason"],
     }
+    if it.get("profile_path"):
+        d["pp"] = it["profile_path"]
     for src, dst in (("folder", "f"), ("group", "g")):
         if it.get(src):
             d[dst] = it[src]
@@ -67,15 +77,36 @@ def compact_item(it, sg: dict | None = None, applied: dict | None = None, ex: di
         d["ex"] = ex[it["id"]]
     ap = (applied or {}).get(key(it))
     if ap:
-        d["ap"] = {"r": ap["route"], "t": ap.get("target", ""), "f": ap.get("field", "")}
+        selected = next((v for v in ap.get("learning_decisions", []) if v["id"] == it["id"]),
+                        (ap.get("copies") or {}).get(it["id"]) or (ap.get("copies") or {}).get("*"))
+        ambiguous = selected is None and len({
+            json.dumps(decision_details(v), sort_keys=True) for v in ap.get("learning_decisions", [])
+        }) > 1
+        if selected:
+            ap = {**ap, **selected, **decision_details(selected)}
+        d["ap"] = {"r": ap["route"], "t": ap.get("target", ""), "f": ap.get("field", ""),
+                   "source_fingerprint": ap.get("source_fingerprint", ""),
+                   "decision": {k: ap[k] for k in DECISION_FIELDS if k in ap}}
+        if ambiguous:
+            d["ap"]["review_required"] = "Several earlier learning choices match this URL; choose for this new copy."
+        else:
+            d["ap"]["choice"] = compact_suggestion(ap)
     return d
 
 
 def build_payload(items, clusters: list[dict], summary: dict, method: str, sid: str,
                   routes: dict | None = None, applied: dict | None = None, ctx=None, cfg: dict | None = None,
-                  ex: dict | None = None) -> dict:
+                  ex: dict | None = None, reconciliation: dict | None = None) -> dict:
     items = [_as_dict(it) for it in items]
     sgs = suggestions(items, routes or {}, cfg, ctx)
+    rec = reconciliation or reconcile.build(items, [], routes or {}, applied or {})
+    compact = []
+    for it, sg in zip(items, sgs):
+        if sg is None and key(it) in (applied or {}):
+            sg = applied[key(it)]
+        d = compact_item(it, sg, applied, ex)
+        d["reconciliation"] = rec["links"][it["norm_url"]]
+        compact.append(d)
     return {
         "scanId": sid,
         "generated": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -83,8 +114,11 @@ def build_payload(items, clusters: list[dict], summary: dict, method: str, sid: 
         "summary": summary,
         "clusters": clusters,
         "ctx": ctx_payload(ctx),
+        "referenceFolders": (cfg if cfg is not None else load_config()).get("reference_folders", {}),
+        "learningSubjects": learning.SUBJECT_PARENTS,
         "cmd": apply_command(),
-        "items": [compact_item(it, sg, applied, ex) for it, sg in zip(items, sgs)],
+        "reconciliation": rec["summary"],
+        "items": compact,
     }
 
 
@@ -134,14 +168,31 @@ def last_export(sid: str) -> dict:
             continue
         if data.get("scanId") != sid:
             continue
-        return {d["id"]: f"{d.get('route', '')}|{d.get('target', '')}|{d.get('field', '')}"
+        return {d["id"]: proposal_signature(d)
                 for d in data.get("decisions", []) if d.get("id") and d.get("why") != "moved by hand"}
     return {}
+
+
+def proposal_signature(d: dict) -> str:
+    extra = [d.get(k) or "" for k in ("mode", "bridge_to", "next_step", "one_liner")]
+    extra.append(sorted(set(d.get("related_projects") or [])))
+    return (f"{d.get('route', '')}|{d.get('target', '')}|{d.get('field', '')}|"
+            + json.dumps(extra, ensure_ascii=False, separators=(",", ":")))
 
 
 def write_outputs(out_dir: Path, items: list[Item], clusters: list[dict], summary: dict,
                   method: str, sources: list[dict], ctx=None) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
+    old_path = out_dir / "inventory.json"
+    previous = json.loads(old_path.read_text(encoding="utf-8")) if old_path.exists() else {}
+    if previous:
+        archive = out_dir / "history" / _dt.datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%f%z")
+        archive.mkdir(parents=True)
+        for name in ("inventory.json", "routes.json", "applied.json", "review.html", "reconciliation.json",
+                     "reference-bookmarks.html", "youtube-playlists.md"):
+            src = out_dir / name
+            if src.exists():
+                shutil.copyfile(src, archive / name)
     sid = scan_id(items)
     inv = {
         "scan_id": sid,
@@ -151,18 +202,47 @@ def write_outputs(out_dir: Path, items: list[Item], clusters: list[dict], summar
         "summary": summary,
         "clusters": clusters,
         "items": [it.to_dict() for it in items],
+        "previous_items": previous.get("items", []),
     }
     inv_path = out_dir / "inventory.json"
     inv_path.write_text(json.dumps(inv, ensure_ascii=False, indent=1), encoding="utf-8")
     return inv_path, rebuild(out_dir, ctx, inv)
 
 
-def rebuild(out_dir: Path, ctx=None, inv: dict | None = None) -> Path:
-    """(Re)write review.html from inventory.json + routes.json + applied.json in ``out_dir``."""
+def page_payload(out_dir: Path, ctx=None, inv: dict | None = None) -> dict:
+    """The review page's data from inventory.json + routes.json + applied.json (+ handoffs) in ``out_dir``."""
     inv = inv or json.loads((out_dir / "inventory.json").read_text(encoding="utf-8"))
+    routes, applied = read_json(out_dir / "routes.json"), read_json(out_dir / "applied.json")
+    rec = reconcile.build(inv["items"], inv.get("previous_items", []), routes, applied)
+    from .route import write_json
+    write_json(out_dir / "reconciliation.json", rec)
+    cfg = load_config()
     payload = build_payload(inv["items"], inv["clusters"], inv["summary"], inv["cluster_method"], inv["scan_id"],
-                            read_json(out_dir / "routes.json"), read_json(out_dir / "applied.json"), ctx,
-                            load_config(), last_export(inv["scan_id"]))
+                            routes, applied, ctx, cfg, last_export(inv["scan_id"]), rec)
+    payload["sourceWarnings"] = [message for source in inv.get("sources", [])
+                                 for message in source.get("warnings", [])]
+    handoffs = (read_json(out_dir / "handoffs.json").get("github") or {})
+    for item in payload["items"]:
+        item["sourceWarnings"] = [message for source in inv.get("sources", [])
+                                  if source["browser"] == item["br"] and source["profile"] == item["pr"]
+                                  and (not item.get("pp") or source.get("path") == item["pp"])
+                                  for message in source.get("warnings", [])]
+        if item["n"] in handoffs:
+            item["hs"] = handoffs[item["n"]].get("status", "")
+    payload["shelves"] = sorted(set((cfg.get("reference_folders") or {}).values()))
+    from . import cleanup
+    verification = read_json(out_dir / "verification.json")
+    by_id = {it["id"]: (ok, why) for it, ok, why in cleanup.evaluate(
+        inv["items"], applied, verification, {"github": handoffs}, inv.get("sources", []),
+        inv.get("previous_items", []), cfg)}
+    for item in payload["items"]:
+        ok, why = by_id[item["i"]]
+        item["cl"] = [1 if ok else 0, why]
+    return payload
+
+
+def rebuild(out_dir: Path, ctx=None, inv: dict | None = None) -> Path:
+    """(Re)write review.html (the offline copy; `tab-rescue review` serves a live one)."""
     html_path = out_dir / "review.html"
-    html_path.write_text(render_html(payload), encoding="utf-8")
+    html_path.write_text(render_html(page_payload(out_dir, ctx, inv)), encoding="utf-8")
     return html_path
