@@ -324,7 +324,7 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
   const MODLABEL = { m1: "M1 Business modeling", m2: "M2 Building (Forge)", m3: "M3 Marketing", m4: "M4 Operating" };
   const SECTIONS = [
     ["keep", "Pinned", "stays open in the browser"],
-    ["integrate", "Projects", "each project's TAB-INBOX.md"],
+    ["integrate", "Projects", "the Tabs section of each project's INBOX.md"],
     ["venture-os", "Business", "Venture OS modules and the idea intake"],
     ["learn", "Learning", "one linked record per resource; understanding and practice are connected activities"],
     ["video", "YouTube playlists", "videos for yt-extract to process"],
@@ -689,8 +689,8 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
   function pending(idx) { return idx.filter((i) => !starDeferred(items[i]) && !done(items[i]) && !asking(items[i])); }
   const PHRASE = {
     keep: (g, n) => [`Keep these ${n} tabs open?`, "Pinned tabs you use every day, and this page while you work in it. They stay in the browser and are never closed."],
-    integrate: (g, n) => [`Send these ${n} to the ${g.t} inbox?`, (projLabel[g.t] || "") + ". Each one becomes a task in the project's TAB-INBOX.md, with the next step shown on its right."],
-    "venture-os": (g, n) => [`Send these ${n} to Venture OS ${MODLABEL[g.t] || g.t}?`, "Each one becomes a task in the module's TAB-INBOX.md."],
+    integrate: (g, n) => [`Send these ${n} to the ${g.t} inbox?`, (projLabel[g.t] || "") + ". Each one becomes a task in the project's INBOX.md, with the next step shown on its right."],
+    "venture-os": (g, n) => [`Send these ${n} to Venture OS ${MODLABEL[g.t] || g.t}?`, "Each one becomes a task in the module's INBOX.md."],
     intake: (g, n) => [`Queue these ${n} as business ideas to evaluate?`, "They go to the idea queue; `yt-extract ideas --send` files them in the Coda pipeline."],
     learn: (g, n) => [`Add these ${n} to Learning: ${g.f}?`, "One learning record per resource. Each row keeps its subject and proposed activity; subject indexes and the practice list link to the same record. Prerequisites are not assessed yet."],
     video: (g, n) => [`Add these ${n} videos to your ${g.t} playlist?`, `apply queues them for yt-extract's ${g.t} area (state/queue/${g.t}.txt): its next scheduled poll processes them like videos in that playlist. Wrong area? Use Change / note on the row.`],

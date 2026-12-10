@@ -1,7 +1,7 @@
 # tab-rescue settings (all optional; these are the defaults).
 # Destinations, projects and models come from yt-extract: its config.toml [routing] + models.toml.
 yt_extract = "~/Dev/projects/yt-extract"
-inbox_file = "TAB-INBOX.md"   # written into each project repo (client repos: git-excluded)
+inbox_file = "INBOX.md"   # each project's inbox, section ## Tabs (client repos: git-excluded)
 model = ""                    # empty = yt-extract's routing model / default. Claude or local Ollama only.
 batch = 50                    # items per model call; batches run in order so names get reused
 # Titles on these hosts (regex on the host) are never sent to the model.

@@ -43,7 +43,7 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(status, {"https://a.example/x (1)": "verified", "https://b.example": "verified",
                                   "https://c.example": "not-required", "https://d.example": "verified"})
         self.assertEqual(v["reference"]["mode"], "in-sync")
-        inbox = self.root / "webapp" / "TAB-INBOX.md"          # the person finishes the task and deletes it
+        inbox = self.root / "webapp" / "INBOX.md"          # the person finishes the task and deletes it
         inbox.write_text("\n".join(l for l in inbox.read_text().splitlines() if "a.example" not in l))
         v = self.run_verify(None)
         key = "tab|https://a.example/x (1)"
@@ -54,7 +54,7 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(self.run_verify(None)["placements"][key]["status"], "handled")
 
     def test_missing_links_can_be_written_back(self):
-        inbox = self.root / "webapp" / "TAB-INBOX.md"
+        inbox = self.root / "webapp" / "INBOX.md"
         inbox.write_text("# Tab inbox\n\nNewest first.\n")
         self.run_verify(None)
         inv = {"items": [], "sources": []}
@@ -65,6 +65,15 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(r["rewritten"], 1)
         self.assertIn("a.example/x%20(1%29", inbox.read_text())
         self.assertEqual(r["verification"]["verified"], 2)
+
+    def test_inbox_links_count_only_in_the_tabs_section_or_the_old_file(self):
+        key = "tab|https://a.example/x (1)"
+        inbox = self.root / "webapp" / "INBOX.md"
+        entry = next(l for l in inbox.read_text().splitlines() if "a.example" in l)
+        inbox.write_text("# Inbox\n\n## Tabs\n\nNewest first.\n\n## YouTube\n\n" + entry + "\n")
+        self.assertEqual(self.run_verify(None)["placements"][key]["status"], "missing")
+        (self.root / "webapp" / "TAB-INBOX.md").write_text("# Tab inbox\n\n" + entry + "\n")   # not migrated yet
+        self.assertEqual(self.run_verify(None)["placements"][key]["status"], "verified")
 
     def test_a_missing_copy_placement_can_be_marked_handled(self):
         applied = rt.read_json(self.out / "applied.json")
@@ -106,7 +115,7 @@ class VerifyTests(unittest.TestCase):
         (vault / "Knowledge" / "Reading").mkdir(parents=True, exist_ok=True)
         (vault / "Knowledge" / "Reading" / "Systems Thinking.md").write_text("- [old](https://old.example/)\n")
         d = {"route": "learn", "field": "Systems Thinking", "url": "https://old.example/"}
-        p = verify.check("tab|https://old.example", d, self.c, self.yt, "TAB-INBOX.md", None, cfg())
+        p = verify.check("tab|https://old.example", d, self.c, self.yt, "INBOX.md", None, cfg())
         self.assertEqual(p["status"], "verified")
 
 

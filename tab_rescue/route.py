@@ -4,9 +4,9 @@ reference folder, or drop.
 The destinations, the project registry and the model backends are yt-extract's (imported, not
 copied), so tabs and YouTube videos land in the same inboxes and knowledge fields:
 
-  integrate  -> <repo>/TAB-INBOX.md of a current project (star-sort projects.json + discovered repos)
+  integrate  -> <repo>/INBOX.md (## Tabs) of a current project (star-sort projects.json + discovered repos)
   backlog    -> vault Next/Dev - Backlog.md          practice -> linked learning record and practice index
-  venture-os -> <module>/TAB-INBOX.md                intake   -> yt-extract's idea queue -> Coda
+  venture-os -> <module>/INBOX.md (## Tabs)          intake   -> yt-extract's idea queue -> Coda
   learn      -> vault Knowledge/Reading/<field>.md (depth / bridge / breadth)
   reference  -> out/reference-bookmarks.html, consolidated reference shelves (import into the browser)
   drop       -> nothing; the tab can be closed
@@ -43,7 +43,7 @@ MODES = ("depth", "bridge", "breadth")
 ALLOWED_BACKENDS = ("claude", "ollama")
 DEFAULTS = {
     "yt_extract": "~/Dev/projects/yt-extract",
-    "inbox_file": "TAB-INBOX.md",
+    "inbox_file": "INBOX.md",      # one per project, section ## Tabs (inbox_md.py)
     "model": "",                 # empty: yt-extract's [routing] model, else its models.toml default
     "batch": 50,
     # Services you build with. Their consoles, settings and plan pages are not kept one by one: the
