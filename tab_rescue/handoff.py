@@ -48,7 +48,7 @@ def _review_feedback(path: Path, inv: dict, ctx: rt.Context, cfg: dict, cache: d
     provenance = reconcile.sources(inv["items"])
     rendered = {it["id"]: compact_suggestion(sg) for it, sg in
                 zip(inv["items"], rt.suggestions(inv["items"], cache, cfg, ctx))}
-    eligible = {rt.key(it) for it in rt.todo(inv["items"], {})}
+    eligible = {rt.key(it) for it in rt.todo(inv["items"], {}, cfg)}
     digest = _digest(data)
     selected = set()
     for candidate in candidates:
@@ -104,14 +104,14 @@ def export_batch(inv: dict, ctx: rt.Context, cfg: dict, out_dir: Path, *,
             if set(requested) - selected:
                 raise ValueError("Requested keys include protected or non-candidate items")
             selected &= set(requested)
-        pending = [it for it in rt.todo(inv["items"], {}) if rt.key(it) in selected]
+        pending = [it for it in rt.todo(inv["items"], {}, cfg) if rt.key(it) in selected]
         if redo:
             pattern = re.compile(redo)
             pending = [it for it in pending if pattern.search(it["host"]) or pattern.search(it["url"])]
     elif redo:
         pattern = re.compile(redo)
         selected = {rt.key(it) for it in inv["items"] if pattern.search(it["host"]) or pattern.search(it["url"])}
-        pending = [it for it in rt.todo(inv["items"], {}) if rt.key(it) in selected]
+        pending = [it for it in rt.todo(inv["items"], {}, cfg) if rt.key(it) in selected]
     else:
         pending = rt.todo(inv["items"], cache, cfg)
     pending = [it for it in pending if rt.key(it) not in applied]
@@ -226,7 +226,7 @@ def import_batch(response: dict, inv: dict, ctx: rt.Context, cfg: dict, out_dir:
     cache_path = out_dir / "routes.json"
     cache = rt.read_json(cache_path)
     applied = rt.read_json(out_dir / "applied.json")
-    current = {rt.key(it): it for it in rt.todo(inv["items"], {})}
+    current = {rt.key(it): it for it in rt.todo(inv["items"], {}, cfg)}
     response_digest = _digest({"request_id": request_id, "routes": sorted(answers, key=lambda answer: answer["i"])})
     updated = {}
     for entry in manifest["items"]:

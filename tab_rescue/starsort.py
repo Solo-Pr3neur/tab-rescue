@@ -76,8 +76,10 @@ def refresh(out_dir: Path, cfg: dict) -> dict:
         if name in staged and h.get("url") in staged[name]:
             h["status"] = STARRED if name in starred else STAGED
             h.setdefault("staged_at", _now())
-        else:
-            h["status"] = EXPORTED
+        elif name in starred:
+            h["status"] = STARRED
+        elif h.get("status") not in (STAGED, STARRED):
+            h["status"] = EXPORTED   # once arrived, star-sort owns the link: curating it away is not a step back
     data["checked"] = _now()
     write_json(out_dir / FILE, data)
     return data

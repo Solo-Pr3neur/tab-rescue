@@ -31,8 +31,8 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from .route import Context, read_json, write_json, is_self, reference_target
-from . import reconcile, learning
+from .route import Context, read_json, write_json, reference_target
+from . import learning
 
 TAG = "Written by tab-rescue."
 DECISION_FIELDS = ("route", "target", "field", "mode", "bridge_to", "next_step", "one_liner", "note",
@@ -49,13 +49,6 @@ def same_decision(previous: dict, current: dict) -> bool:
     old, new = decision_details(previous), decision_details(current)
     fields = {"route", "target", "field", "note", "related_projects"} | (set(previous) & set(DECISION_FIELDS))
     return all(old[k] == new[k] for k in fields)
-
-
-def closable(it: dict, applied: dict) -> bool:
-    if it.get("pinned") or is_self(it):
-        return False
-    decision = applied.get(f"{it['kind']}|{it['norm_url']}")
-    return decision is not None and decision.get("route") not in ("keep", None)
 
 
 def _md_link(title: str, url: str) -> str:
@@ -302,7 +295,8 @@ def apply(decisions: list[dict], ctx: Context, yt, out_dir: Path, *, inbox: str 
                   copy_id: {**decision_details(d), "route": route, "target": target, "url": d["url"],
                             "title": d.get("title", ""), "date": today,
                             "source_fingerprint": d.get("source_fingerprint", "")}}
-        if prev and route == "drop" and prev.get("route") not in ("drop", "keep", None):
+        if prev and route == "drop" and prev.get("route") not in ("drop", "keep", None) \
+                and len(d.get("sources") or []) > 1:
             # Dropping a duplicate copy does not take the link out of its home.
             new_state[k] = {**prev, "copies": copies}
             continue

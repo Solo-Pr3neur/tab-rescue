@@ -216,7 +216,8 @@ def run(out_dir: Path, ctx, yt, cfg: dict, inv: dict | None = None, bookmarks: l
     for k, d in applied.items():          # a copy filed somewhere other than the link's primary home
         for cid, c in (d.get("copies") or {}).items():
             if c.get("route") not in ("drop", "keep") and (c.get("route"), c.get("target")) != (d.get("route"), d.get("target")):
-                placements[f"{k}#{cid}"] = check(k, {**c, "norm": k.partition("|")[2]}, ctx, yt, inbox, bookmarks, cfg, handled)
+                placements[f"{k}#{cid}"] = check(f"{k}#{cid}", {**c, "norm": k.partition("|")[2]}, ctx, yt, inbox, bookmarks,
+                                                   cfg, handled)
     plan = reference_plan(applied, cfg, bookmarks)
     delta = out_dir / "reference-missing.html"
     if plan["mode"] == "delta":

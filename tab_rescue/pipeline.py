@@ -53,11 +53,15 @@ def apply(out_dir: Path, inv: dict, data: dict, *, dry: bool, log, store=None, v
     yt = rt.yt_extract(cfg)
     ctx = rt.context(yt)
     result: dict = {"dry": dry, "decisions": len(decisions)}
+    kw = dict(inbox=cfg["inbox_file"], stack=rt.stack_links(cfg), reference_folders=cfg.get("reference_folders"))
+    try:   # validate first: no export record or snapshot for decisions that cannot be applied
+        ap.apply(decisions, ctx, yt, out_dir, dry=True, log=lambda m: None, **kw)
+    except ValueError as exc:
+        raise Rejected(str(exc)) from exc
     if not dry:
         result["export"] = str(save_export(out_dir, data))
         result["snapshot"] = str(snapshot.take(out_dir, "before-apply", snapshot.firefox_profiles(inv), store))
-    counts = ap.apply(decisions, ctx, yt, out_dir, inbox=cfg["inbox_file"], dry=dry, log=log,
-                      stack=rt.stack_links(cfg), reference_folders=cfg.get("reference_folders"))
+    counts = ap.apply(decisions, ctx, yt, out_dir, dry=dry, log=log, **kw)
     result["counts"] = counts
     if dry:
         return result
@@ -90,7 +94,11 @@ def rewrite_missing(out_dir: Path, inv: dict, keys: list[str], log=print, store=
     ctx = rt.context(yt)
     placements = rt.read_json(out_dir / "verification.json").get("placements", {})
     applied = rt.read_json(out_dir / "applied.json")
-    keys = [k for k in keys if placements.get(k, {}).get("status") == verify.MISSING and k in applied]
+    missing = [k for k in keys if placements.get(k, {}).get("status") == verify.MISSING]
+    copies = [k for k in missing if k not in applied]
+    if copies:   # a copy filed away from the link's primary home: apply would make it the primary
+        log(f"  skipped {len(copies)} copy placement(s): re-file them on the review page, or mark them handled")
+    keys = [k for k in missing if k in applied]
     if not keys:
         return {"rewritten": 0}
     snap = snapshot.take(out_dir, "before-rewrite", None, store)

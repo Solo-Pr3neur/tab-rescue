@@ -66,6 +66,26 @@ class VerifyTests(unittest.TestCase):
         self.assertIn("a.example/x%20(1%29", inbox.read_text())
         self.assertEqual(r["verification"]["verified"], 2)
 
+    def test_a_missing_copy_placement_can_be_marked_handled(self):
+        applied = rt.read_json(self.out / "applied.json")
+        applied["tab|https://e.example"] = {"route": "drop", "target": "", "url": "https://e.example/",
+                                            "copies": {"b2": {"route": "backlog", "target": "Later",
+                                                              "url": "https://e.example/", "title": "E"}}}
+        rt.write_json(self.out / "applied.json", applied)
+        key = "tab|https://e.example#b2"
+        self.assertEqual(self.run_verify(None)["placements"][key]["status"], "missing")
+        self.assertEqual(verify.mark_handled(self.out, [key]), 1)
+        self.assertEqual(self.run_verify(None)["placements"][key]["status"], "handled")
+        logs = []
+        with patch.object(rt, "load_config", return_value=cfg()), patch.object(rt, "yt_extract", return_value=self.yt), \
+                patch.object(rt, "context", return_value=self.c):
+            from tab_rescue import pipeline
+            rt.write_json(self.out / verify.ACK_FILE, {})
+            self.run_verify(None)
+            r = pipeline.rewrite_missing(self.out, {"items": [], "sources": []}, [key], log=logs.append)
+        self.assertEqual(r["rewritten"], 0)
+        self.assertTrue(any("copy placement" in m for m in logs))
+
     def test_reference_import_mode_depends_on_what_firefox_has(self):
         applied = {f"bookmark|https://r{i}.example": {"route": "reference", "target": "Tools", "url": f"https://r{i}.example/"}
                    for i in range(20)}
@@ -116,6 +136,17 @@ class CopyDecisionTests(unittest.TestCase):
             state = rt.read_json(out / "applied.json")["bookmark|https://w.example"]
             self.assertEqual((state["route"], state["copies"]["*"]["route"]), ("backlog", "reference"))
             self.assertIn("w.example", (out / "reference-bookmarks.html").read_text())
+
+    def test_dropping_a_single_source_link_drops_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            c, yt, out = ctx(tmp), fake_yt(tmp), tmp / "out"
+            one = [{"kind": "bookmark", "folder": "A"}]
+            keep = decision("https://s.example/", "reference", target="Tools", kind="bookmark", norm="https://s.example",
+                            id="b1", sources=one)
+            ap.apply([keep], c, yt, out, log=lambda m: None)
+            ap.apply([dict(keep, route="drop", target="")], c, yt, out, log=lambda m: None)
+            self.assertEqual(rt.read_json(out / "applied.json")["bookmark|https://s.example"]["route"], "drop")
 
     def test_identical_copies_are_written_once(self):
         """Three bookmark copies of one link with one shared decision: one entry at the destination."""
@@ -255,6 +286,11 @@ class HandoffAndSnapshotTests(unittest.TestCase):
             data = handoffs.refresh(tmp, c)
             self.assertEqual(data["github"]["https://github.com/o/r/issues/1"]["status"], "staged")
             (star / "data" / "stars.jsonl").write_text(json.dumps({"name": "O/R"}) + "\n")
+            self.assertEqual(handoffs.refresh(tmp, c)["github"]["https://github.com/o/r/issues/1"]["status"], "starred")
+            self.assertEqual(handoffs.pending(handoffs.load(tmp)), {})
+            # star-sort curates the repo out of its intake: the handoff stays arrived, never back to exported
+            (star / "data" / "intake.json").write_text(json.dumps({"repositories": []}))
+            (star / "data" / "stars.jsonl").write_text("")
             self.assertEqual(handoffs.refresh(tmp, c)["github"]["https://github.com/o/r/issues/1"]["status"], "starred")
             self.assertEqual(handoffs.pending(handoffs.load(tmp)), {})
 

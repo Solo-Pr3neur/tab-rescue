@@ -906,6 +906,12 @@ class HandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "positive"):
             handoff.export_batch(self.inv, self.c, self.cfg, self.out, limit=0)
 
+    def test_redo_never_exports_kept_open_tabs(self):
+        it = self.inv["items"][0]
+        self.assertEqual(it["kind"], "tab")
+        self.cfg["keep_open"] = {"groups": [], "hosts": [re.escape(it["host"])]}
+        self.assertIsNone(handoff.export_batch(self.inv, self.c, self.cfg, self.out, redo=re.escape(it["host"])))
+
 
 if __name__ == "__main__":
     unittest.main()
