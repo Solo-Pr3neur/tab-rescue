@@ -974,7 +974,7 @@ class EndToEndTests(unittest.TestCase):
                     self.assertEqual(cli.run_handoff(args, out=io.StringIO()), 2)
             self.assertTrue((out / "review.html").exists())
             self.assertFalse((out / "applied.json").exists())
-            self.assertFalse((root / "webapp/TAB-INBOX.md").exists())
+            self.assertFalse((root / "webapp/INBOX.md").exists())
 
     def test_rescan_archives_previous_inventory_routes_and_decisions(self):
         with tempfile.TemporaryDirectory() as tmp:

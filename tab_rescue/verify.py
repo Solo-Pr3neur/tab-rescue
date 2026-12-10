@@ -23,7 +23,7 @@ import datetime as _dt
 from collections import Counter
 from pathlib import Path
 
-from . import firefox, learning
+from . import firefox, inbox_md, learning
 from .route import read_json, write_json, reference_target, stack_links
 
 ROOT_FOLDER = "tab-rescue reference"   # the top folder reference-bookmarks.html creates on import
@@ -33,6 +33,7 @@ VERIFIED, MISSING, NOT_REQUIRED, KEPT, UNVERIFIABLE = "verified", "missing", "no
 HANDLED = "handled"     # missing from its file, and the person said they dealt with it (done, then removed)
 ARRIVED = (VERIFIED, HANDLED)
 ACK_FILE = "handled.json"
+LEGACY_INBOX = "TAB-INBOX.md"   # before the INBOX.md migration: still read, never written
 
 
 def md_url(url: str) -> str:
@@ -40,19 +41,26 @@ def md_url(url: str) -> str:
     return url.replace(" ", "%20").replace(")", "%29")
 
 
-def _contains(path: Path, url: str) -> bool:
+def _contains(path: Path, url: str, inbox: str = inbox_md.FILENAME) -> bool:
     try:
-        text = path.read_text(encoding="utf-8")
+        text = (inbox_md.section_text(path, "Tabs") if path.name == inbox and path.name != LEGACY_INBOX
+                else path.read_text(encoding="utf-8"))
     except OSError:
         return False
     return md_url(url) in text or url in text
+
+
+def _inboxes(folder: Path, inbox: str) -> list[Path]:
+    """The inbox file, plus the pre-migration TAB-INBOX.md while it still exists."""
+    legacy = folder / LEGACY_INBOX
+    return [folder / inbox] + ([legacy] if legacy.exists() and inbox != LEGACY_INBOX else [])
 
 
 def _is_repo(p: Path) -> bool:
     return (p / ".git").exists() and p.resolve() != Path.home().resolve()
 
 
-def destination_files(d: dict, ctx, yt, inbox: str = "TAB-INBOX.md") -> list[Path]:
+def destination_files(d: dict, ctx, yt, inbox: str = inbox_md.FILENAME) -> list[Path]:
     """Where apply writes a decision (the same rules as apply.apply). Empty for routes without a file."""
     route, target = d.get("route"), d.get("target") or ""
     safe = yt.render.safe
@@ -61,14 +69,14 @@ def destination_files(d: dict, ctx, yt, inbox: str = "TAB-INBOX.md") -> list[Pat
         project = next((p for p in ctx.projects if p["id"] == target), None)
         if project is None:
             return []
-        return [project["path"] / inbox] if _is_repo(project["path"]) else [vault / "Next" / f"{safe('Dev - ' + target)}.md"]
+        return _inboxes(project["path"], inbox) if _is_repo(project["path"]) else [vault / "Next" / f"{safe('Dev - ' + target)}.md"]
     if route == "backlog":
         return [vault / "Next" / f"{safe('Dev - Backlog')}.md"]
     if route == "venture-os":
         sub = yt.route.MODULES.get(target, ("", None))[1]
         vos = Path(ctx.rcfg.get("venture_os", "~/Dev/projects/venture-os")).expanduser()
         folder = Path(ctx.rcfg.get("forge", "~/Dev/projects/forge")).expanduser() if target == "m2" else vos / (sub or "")
-        return [folder / inbox] if folder.is_dir() else [vault / "Next" / f"{safe('Business - ' + target)}.md"]
+        return _inboxes(folder, inbox) if folder.is_dir() else [vault / "Next" / f"{safe('Business - ' + target)}.md"]
     if route in ("learn", "practice"):
         # The learning record, then the reading lists / practice list of runs before learning records.
         fields = {d.get("field") or "Unfiled"} | {v.get("field") or "Unfiled" for v in d.get("learning_decisions", [])}
@@ -193,7 +201,7 @@ def check(key: str, d: dict, ctx, yt, inbox: str, bookmarks: list[dict] | None, 
             return {**rec, "status": VERIFIED, "evidence": "idea queue"}
         files = [Path("the idea queue")]
     else:
-        hit = next((p for p in files if _contains(p, d["url"])), None)
+        hit = next((p for p in files if _contains(p, d["url"], inbox)), None)
         if hit:
             return {**rec, "status": VERIFIED, "evidence": _evidence(hit)}
     if route == "video":
@@ -210,7 +218,7 @@ def run(out_dir: Path, ctx, yt, cfg: dict, inv: dict | None = None, bookmarks: l
     applied = read_json(out_dir / "applied.json")
     if bookmarks == "read":
         bookmarks = read_firefox(firefox_profile(cfg, inv))
-    inbox = cfg.get("inbox_file", "TAB-INBOX.md")
+    inbox = cfg.get("inbox_file", inbox_md.FILENAME)
     handled = read_json(out_dir / ACK_FILE)
     placements = {k: check(k, d, ctx, yt, inbox, bookmarks, cfg, handled) for k, d in applied.items()}
     for k, d in applied.items():          # a copy filed somewhere other than the link's primary home

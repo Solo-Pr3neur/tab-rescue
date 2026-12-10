@@ -3,11 +3,11 @@
 This is the only part of tab-rescue that writes outside its output folder, and it never touches a
 browser profile. Every write is append/prepend-only into an inbox or list file:
 
-  integrate  <repo>/TAB-INBOX.md (client repos: kept out of git via .git/info/exclude)
+  integrate  <repo>/INBOX.md, section ## Tabs (client repos: kept out of git via .git/info/exclude)
              vault Next/Dev - <id>.md when the project has no repo
   backlog    vault Next/Dev - Backlog.md (same line format as yt-extract, so names are shared)
   practice   one Knowledge/Learning record; subject and practice indexes link to it
-  venture-os <venture-os module>/TAB-INBOX.md (m2 = forge)
+  venture-os <venture-os module>/INBOX.md, section ## Tabs (m2 = forge)
   intake     yt-extract state/ideas-queue.jsonl  ->  `yt-extract ideas --send`
   learn      the same learning record; Knowledge/Reading/<field>.md indexes it
   reference  <out>/reference-bookmarks.html (rebuilt from every applied reference item, plus one
@@ -32,9 +32,11 @@ from collections import defaultdict
 from pathlib import Path
 
 from .route import Context, read_json, write_json, reference_target
-from . import learning
+from . import inbox_md, learning
 
 TAG = "Written by tab-rescue."
+INBOX_SECTION = "Tabs"           # tab-rescue's section of each project's INBOX.md (inbox_md.py)
+INBOX_INTRO = "Newest first. Tabs and bookmarks routed here from the browser; tick or delete when done."
 DECISION_FIELDS = ("route", "target", "field", "mode", "bridge_to", "next_step", "one_liner", "note",
                    "related_projects")
 
@@ -65,14 +67,6 @@ def _prepend(path: Path, header: str, lines: list[str], intro: str = "Newest fir
     head, _, rest = old.partition("\n\n")
     first, _, tail = rest.partition("\n")
     path.write_text(f"{head}\n\n{first}\n\n" + "\n".join(lines) + "\n" + tail, encoding="utf-8")
-
-
-def _exclude(repo: Path, name: str) -> None:
-    ex = repo / ".git/info/exclude"
-    if ex.parent.is_dir():
-        old = ex.read_text() if ex.exists() else ""
-        if name not in old.split("\n"):
-            ex.write_text(old.rstrip("\n") + ("\n" if old else "") + f"{name}\n")
 
 
 def _is_repo(p: Path) -> bool:
@@ -177,7 +171,7 @@ def videos_md(entries: list[dict], areas: dict[str, str]) -> str:
     return "\n".join(out)
 
 
-def apply(decisions: list[dict], ctx: Context, yt, out_dir: Path, *, inbox: str = "TAB-INBOX.md",
+def apply(decisions: list[dict], ctx: Context, yt, out_dir: Path, *, inbox: str = inbox_md.FILENAME,
           dry: bool = False, log=print, stack: list[dict] | None = None,
           reference_folders: dict[str, str] | None = None, rewrite: set[str] | None = None) -> dict[str, int]:
     """Write every decision that isn't applied yet. Returns counts per destination label.
@@ -323,9 +317,8 @@ def apply(decisions: list[dict], ctx: Context, yt, out_dir: Path, *, inbox: str 
     out_dir.mkdir(parents=True, exist_ok=True)
     for path, (sensitive, lines) in repos.items():
         if sensitive:
-            _exclude(path, inbox)
-        _prepend(path / inbox, "Tab inbox", lines,
-                 "Newest first. Tabs and bookmarks routed here from the browser; tick or delete when done.")
+            inbox_md.ensure_excluded(path, inbox)
+        inbox_md.add_entries(path / inbox, INBOX_SECTION, lines, intro=INBOX_INTRO)
         log(f"  wrote {len(lines):3d} → {path / inbox}")
     for name, lines in boards.items():
         p = vault / "Next" / f"{safe(name)}.md"

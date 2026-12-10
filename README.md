@@ -228,8 +228,8 @@ preview and approval. Old `learn`/`practice` decision exports remain accepted wi
 
 | Route | Lands in |
 |---|---|
-| `integrate` → project | `<repo>/TAB-INBOX.md` (client repos: git-excluded); vault `Next/Dev - <id>.md` if no repo |
-| `venture-os` m1–m4 | the module's `TAB-INBOX.md` (m2 = forge) |
+| `integrate` → project | `<repo>/INBOX.md`, section `## Tabs` (client repos: git-excluded); vault `Next/Dev - <id>.md` if no repo |
+| `venture-os` m1–m4 | the module's `INBOX.md`, section `## Tabs` (m2 = forge) |
 | `intake` | yt-extract's idea queue → `yt-extract ideas --send` → Coda |
 | `learn` (depth / bridge / breadth) | the same learning-record format; linked from `Knowledge/Reading/<field>.md` and its field overview |
 | `practice` | one vault `Knowledge/Learning/<resource-id>.md` record; subject and practice indexes link to it |
@@ -238,6 +238,11 @@ preview and approval. Old `learn`/`practice` decision exports remain accepted wi
 | `video` → area | YouTube videos: `out/youtube-playlists.md`, to add to the yt-extract area playlist (dev / business / knowledge / dump) |
 | `drop` | nothing |
 | `keep` | pinned tabs (and this review page): stay open, never sent to the model |
+
+`INBOX.md` is shared: yt-extract writes its `## YouTube` section in the same file. Each tool touches only
+its own section (`tab_rescue/inbox_md.py`; yt-extract keeps an identical copy). Folders that still have the
+old `TAB-INBOX.md` / `YOUTUBE-INBOX.md`: `python3 scripts/migrate-inbox.py --dry-run`, then without `--dry-run`
+(backup first, one folder at a time with `--folder`). `verify` still reads an old `TAB-INBOX.md` until then.
 
 **Projects** are star-sort's `config/projects.json` (id, label, path, needs, `sensitive`) plus every git
 repo directly inside `~/Dev/projects` and `~/Dev/clients` (client repos count as sensitive). A repo nested

@@ -10,7 +10,7 @@ from tab_rescue import apply as ap
 from tab_rescue import report
 from tab_rescue import route as rt
 from tab_rescue import reconcile
-from tab_rescue import handoff, learning
+from tab_rescue import handoff, inbox_md, learning
 from .fixtures import make_item
 from tab_rescue.model import KIND_BOOKMARK
 
@@ -156,7 +156,7 @@ class ApplyTests(unittest.TestCase):
             original = decision("https://a.example/", "integrate", target="webapp",
                                 source_fingerprint="old", sources=[{"folder": "Dump"}])
             ap.apply([original], c, yt, out, log=lambda m: None)
-            path = tmp / "webapp/TAB-INBOX.md"
+            path = tmp / "webapp/INBOX.md"
             before = path.read_bytes()
             updated = {**original, "sources": [{"folder": "webapp"}], "source_fingerprint": "new"}
             self.assertEqual(ap.apply([updated], c, yt, out, log=lambda m: None),
@@ -214,7 +214,7 @@ class ApplyTests(unittest.TestCase):
             self.assertEqual(saved["sources"], original["sources"])
             self.assertEqual(saved["previous_decisions"][0]["field"], "Psychology")
             self.assertEqual(ap.apply([edited], c, yt, out, log=lambda m: None), {})
-            self.assertFalse((tmp / "webapp/TAB-INBOX.md").exists())
+            self.assertFalse((tmp / "webapp/INBOX.md").exists())
 
     def test_duplicate_decisions_in_one_export_are_written_once(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -222,7 +222,7 @@ class ApplyTests(unittest.TestCase):
             d = decision("https://a.example/", "integrate", target="webapp")
             counts = ap.apply([d, d], ctx(tmp), fake_yt(tmp), tmp / "out", log=lambda m: None)
             self.assertEqual(sum(counts.values()), 1)
-            self.assertEqual((tmp / "webapp/TAB-INBOX.md").read_text().count("https://a.example/"), 1)
+            self.assertEqual((tmp / "webapp/INBOX.md").read_text().count("https://a.example/"), 1)
 
     def test_kept_pinned_and_merely_bookmarked_tabs_block_group_closure(self):
         kept = mk("https://example.org/kept", "Kept", group="G")
@@ -257,12 +257,16 @@ class ApplyTests(unittest.TestCase):
                 decision("https://i.example/", "backlog", "Lib", target="Cli Tool"),
                 decision("https://j.example/", "drop", "Gone"),
             ]
+            youtube = "## YouTube\n\nNewest first. Written by yt-extract.\n\n- [ ] **A video item** (https://youtu.be/x)\n"
+            (tmp / "webapp" / "INBOX.md").write_text("# Inbox\n\nOne section per source.\n\n" + youtube)
             counts = ap.apply(decs, c, yt, out, log=lambda m: None)
             self.assertEqual(sum(counts.values()), 10)
-            inbox = (tmp / "webapp" / "TAB-INBOX.md").read_text()
-            self.assertIn("[Hosting docs](https://a.example/)", inbox)
+            inbox = (tmp / "webapp" / "INBOX.md").read_text()
+            self.assertIn("[Hosting docs](https://a.example/)", inbox_md.section_text(tmp / "webapp" / "INBOX.md", "Tabs"))
+            self.assertTrue(inbox.startswith("# Inbox\n\nOne section per source.\n\n" + youtube))   # other section untouched
+            self.assertIn("Funnels", inbox_md.section_text(tmp / "vos/component-3/INBOX.md", "Tabs"))
             self.assertIn("add it", inbox)
-            self.assertIn("TAB-INBOX.md", (tmp / "client/.git/info/exclude").read_text())   # client repo: kept out of git
+            self.assertIn("INBOX.md", (tmp / "client/.git/info/exclude").read_text())   # client repo: kept out of git
             self.assertFalse((tmp / "webapp/.git/info/exclude").exists())
             self.assertIn("Router", (c.vault / "Next/Dev - infra.md").read_text())          # home dir is not a repo
             record = c.vault / "Knowledge/Learning" / f"{learning.record_id('https://d.example/')}.md"
@@ -272,14 +276,14 @@ class ApplyTests(unittest.TestCase):
             self.assertIn("type: field", (c.vault / "Knowledge/Music Theory.md").read_text())  # breadth opens a field
             self.assertIn("[[Reading/Music Theory|reading queue]]", (c.vault / "Knowledge/Music Theory.md").read_text())
             self.assertRegex((c.vault / "Next/Dev - Backlog.md").read_text(), r"(?m)^- \[ \] \*\*Cli Tool\*\*: ")
-            self.assertIn("Funnels", (tmp / "vos/component-3/TAB-INBOX.md").read_text())
+            self.assertIn("Funnels", (tmp / "vos/component-3/INBOX.md").read_text())
             q = [json.loads(x) for x in yt.ideas.QUEUE.read_text().splitlines()]
             self.assertEqual((q[0]["origin"], q[0]["one_liner"]), ("browser tab", "For x, y so that z"))
             self.assertIn('HREF="https://f.example/"', (out / "reference-bookmarks.html").read_text())
 
-            before = (tmp / "webapp" / "TAB-INBOX.md").read_text()
+            before = (tmp / "webapp" / "INBOX.md").read_text()
             self.assertEqual(ap.apply(decs, c, yt, out, log=lambda m: None), {})              # idempotent
-            self.assertEqual((tmp / "webapp" / "TAB-INBOX.md").read_text(), before)
+            self.assertEqual((tmp / "webapp" / "INBOX.md").read_text(), before)
             self.assertEqual(len(yt.ideas.QUEUE.read_text().splitlines()), 1)
 
             moved = [dict(decs[0], route="learn", target="", field="Psychology")]
@@ -291,7 +295,7 @@ class ApplyTests(unittest.TestCase):
             counts = ap.apply([decision("https://a.example/", "integrate", target="webapp")], ctx(tmp), fake_yt(tmp),
                               tmp / "out", dry=True, log=lambda m: None)
             self.assertEqual(counts, {"webapp repo": 1})
-            self.assertFalse((tmp / "webapp/TAB-INBOX.md").exists())
+            self.assertFalse((tmp / "webapp/INBOX.md").exists())
             self.assertFalse((tmp / "out").exists())
 
     def test_close_plan(self):
@@ -605,7 +609,7 @@ class ApplyExtrasTests(unittest.TestCase):
             ap.apply(dec, c, yt, tmp / "out", log=lambda m: None, stack=stack)          # again: no duplicate
             self.assertEqual((tmp / "yt" / "state" / "queue" / "knowledge.txt").read_text(), q)
             self.assertEqual(counts["youtube · knowledge"], 1)
-            inbox = (tmp / "webapp" / "TAB-INBOX.md").read_text()
+            inbox = (tmp / "webapp" / "INBOX.md").read_text()
             self.assertIn("inspiration for personal brand pages", inbox)
             self.assertNotIn("moved by hand", inbox)
             vids = (tmp / "out" / "youtube-playlists.md").read_text()
@@ -826,7 +830,7 @@ class HandoffTests(unittest.TestCase):
             handoff.import_batch(response, self.inv, self.c, self.cfg, self.out, model="gpt-6.1-sol")
         self.assertEqual(rt.read_json(self.out / "routes.json"), cache)
         self.assertEqual((self.out / "applied.json").read_text(), applied)
-        self.assertFalse((self.root / "webapp/TAB-INBOX.md").exists())
+        self.assertFalse((self.root / "webapp/INBOX.md").exists())
         self.assertFalse(self.c.vault.exists())
 
     def test_export_contains_only_sanitized_metadata_not_local_keys_or_paths(self):
