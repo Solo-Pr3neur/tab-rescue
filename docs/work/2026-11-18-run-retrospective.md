@@ -1,3 +1,18 @@
+---
+type: work
+title: Run retrospective, November 17-18, 2026
+updated: 2026-12-10
+expires: 2027-01-09
+---
+
+> **Status, 2026-12-10.** This report describes the November run and the fixes made during it (125 tests).
+> It predates most of the code on the `wip/ganbare-2026-12-09-main` branch, which implements its section 7
+> P0 items and some P1 items: destination verification (`verify.py`), the cleanup gate (`cleanup.py`),
+> the run summary (`status.py`, `tab-rescue next`), durable star-sort handoffs (`starsort.py`), disk-saved
+> review state with a local server (`store.py`, `server.py`) and automatic snapshots (`snapshot.py`).
+> Sections 7 and 10 ("not yet implemented", "no verification receipts") are therefore out of date; the
+> architecture reference describes the current code.
+
 # Tab-rescue run retrospective: November 17-18, 2026
 
 ## Executive assessment

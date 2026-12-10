@@ -2,7 +2,8 @@
 
 ## Rules
 - Browser profiles are read-only: copy files to a temp dir (`tab_rescue/tmpcopy.py`) and read the copy.
-  `apply.py` is the only code that writes outside `out/`.
+  Only `apply.py` (with `learning.py`) writes outside `out/`; star-sort changes only through its own
+  `--intake` command (`starsort.py`).
 - Only Claude or local Ollama models may see item data; never page content or query strings.
 - `out/` and `scratch/` hold real URLs and stay out of version control.
 - `tab_rescue/prompts/route.md` is the model prompt used by `route.py`, not documentation.
