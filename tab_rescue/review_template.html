@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'">
 <title>tab-rescue</title>
 <style>
 :root {
@@ -35,8 +35,10 @@ button, select { font: inherit; color: inherit; background: var(--panel2); borde
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
-input[type=text] { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line);
+input[type=text], input[type=search], textarea { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line);
   border-radius: 6px; padding: 5px 9px; }
+button:focus-visible, input:focus-visible, summary:focus-visible, textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+button.danger { color: var(--drop); border-color: var(--drop); }
 code { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-size: 13px; }
 
 #top { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex;
@@ -52,7 +54,45 @@ code { background: var(--panel2); border: 1px solid var(--line); border-radius: 
 .step.now { border-color: var(--accent); background: var(--accent-bg); }
 .step.now .n { background: var(--accent); color: var(--accent-text); }
 .step.done .n { background: var(--ok); color: var(--panel); }
-#actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+#actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#savestate { font-size: 12.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#savestate.ok::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+#savestate.err { color: var(--drop); font-weight: 600; }
+#savestate.local { color: var(--warn); }
+#more { position: relative; }
+#more > summary { list-style: none; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; background: var(--panel2); }
+#more > summary::-webkit-details-marker { display: none; }
+#more > summary::after { content: " ▾"; color: var(--muted); }
+#more .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column; gap: 4px;
+  min-width: 220px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+#more .menu button { text-align: left; }
+#runsteps { flex-basis: 100%; display: none; gap: 4px 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+#runsteps.on { display: flex; }
+#runsteps .rs { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+#runsteps .rs::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); }
+#runsteps .rs.done::before { background: var(--ok); border-color: var(--ok); }
+#runsteps .rs.now { color: var(--text); font-weight: 600; }
+#runsteps .rs.now::before { background: var(--accent); border-color: var(--accent); }
+.checklist ol { margin: 6px 0 14px; padding-left: 22px; line-height: 1.8; }
+.checklist .path { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 14px; }
+.checklist .path code { overflow-wrap: anywhere; }
+.qlist.plain { padding: 4px 0; min-height: 0; }
+.qlist.plain .prow { display: grid; grid-template-columns: 30px minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr); gap: 2px 16px;
+  padding: 7px 14px; border-bottom: 1px solid var(--line); align-items: start; }
+.qlist.plain .prow:last-child { border-bottom: 0; }
+.qlist.plain .prow a { color: var(--text); overflow-wrap: anywhere; font-weight: 550; text-decoration: none; }
+.qlist.plain .prow a:hover { color: var(--accent); text-decoration: underline; }
+.qlist.plain .prow .dest { font-weight: 600; }
+.qlist.plain .prow .dest button { font-weight: 400; font-size: 12px; padding: 1px 8px; margin-left: 6px; }
+.qlist.plain .prow .why { color: var(--muted); font-size: 13px; }
+.shelves { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.shelves .shelf { border: 1px solid var(--line); border-left: 4px solid var(--c-reference); border-radius: 8px; padding: 6px 12px;
+  background: var(--panel); }
+.shelves .shelf b { display: block; }
+.shelves .shelf span { color: var(--muted); font-size: 12.5px; }
+.done-banner { border: 1px solid var(--ok); background: var(--ok-bg); border-radius: 10px; padding: 14px 18px; margin-bottom: 14px; }
+@media (max-width: 700px) { .qlist.plain .prow { grid-template-columns: 30px minmax(0, 1fr); } .qlist.plain .prow > :nth-child(n+3) { grid-column: 2; } }
 
 #layout { flex: 1; display: flex; min-height: 0; }
 #side { width: 280px; flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); padding: 8px 0 40px; }
@@ -103,16 +143,17 @@ body.guide #gbar { display: flex; }
 .q h2 { font-size: 22px; margin: 6px 0 4px; line-height: 1.3; }
 .q .lead { color: var(--muted); margin: 0 0 14px; }
 .q .lead.changed { color: var(--warn); background: var(--warn-bg); border-radius: 6px; padding: 6px 10px; }
-.q .qlist { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--sc, var(--line)); border-radius: 10px; max-height: calc(100vh - 290px); min-height: 160px; overflow-y: auto; }
+.q .qlist { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--sc, var(--line)); border-radius: 10px; min-height: 160px; }
 .q .qhead, .q .qrow { display: grid; grid-template-columns: 30px minmax(0, 5fr) minmax(0, 4fr) minmax(150px, auto); gap: 2px 16px; padding: 8px 14px; align-items: start; }
 .q .qhead { position: sticky; top: 0; z-index: 1; background: var(--panel2); border-bottom: 1px solid var(--line); font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding-top: 5px; padding-bottom: 5px; }
 .q .qrow { border-bottom: 1px solid var(--line); }
+.q .qrow[hidden] { display: none; }
 .q .qrow:last-child { border-bottom: 0; }
 .q .qrow.off > :not(.qedit):not(.cb) { opacity: .5; }
 .q .qrow.moved { background: var(--accent-bg); }
 .q .qrow .cb { display: flex; padding-top: 2px; cursor: pointer; }
 .q .qrow .cb input { width: 17px; height: 17px; cursor: pointer; }
-.q .qrow a { color: var(--text); text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.q .qrow a { color: var(--text); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-weight: 550; }
 .q .qrow a:hover { color: var(--accent); text-decoration: underline; }
 .q .qrow .sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q .qrow .nx { font-size: 13.5px; line-height: 1.45; color: var(--text); border-left: 3px solid var(--line); padding-left: 10px; }
@@ -121,18 +162,50 @@ body.guide #gbar { display: flex; }
 .q .qrow .rt button { font-size: 12px; padding: 2px 9px; white-space: nowrap; }
 .q .qedit { grid-column: 2 / -1; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 6px 0 2px; }
 .q .qedit select { max-width: 300px; }
-.q .qedit input { flex: 1; min-width: 240px; }
+.q .qedit > input { flex: 1; min-width: 240px; }
+.project-picker { width: min(440px, 100%); min-width: 0; }
+.project-picker > input { width: 100%; box-sizing: border-box; margin: 6px 0; }
+.project-options { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+.project-option { display: flex; align-items: center; gap: 10px; padding: 8px 10px; cursor: pointer; }
+.project-option:hover { background: var(--panel2); }
+.project-option[hidden] { display: none; }
+.project-option input { flex: none; width: 18px; height: 18px; min-width: 0; margin: 0; }
+.project-option span { overflow-wrap: anywhere; }
+.destination-picker { width: 100%; }
+.destination-picker > input, .feedback-note { width: 100%; }
+.destination-options { max-height: min(45vh, 360px); overflow-y: auto; margin: 8px 0 12px; }
+.destination-option { display: block; width: 100%; text-align: left; padding: 8px 10px; margin: 3px 0; background: var(--panel); }
+.destination-option[hidden] { display: none; }
+.destination-option[aria-pressed=true] { border-color: var(--accent); background: var(--accent-bg); }
+.destination-option small { display: block; color: var(--muted); }
+.destination-group { margin: 8px 0 4px; color: var(--muted); font-size: 12px; }
+.selection-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
+  gap: 8px; padding: 10px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.selection-bar .selection-count { margin-right: auto; font-weight: 600; }
+.selection-bar input[type=search] { flex: 1 1 220px; min-width: 160px; }
+.star-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.star-recovery[hidden] { display: none; }
+.q .rationale { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.q .rationale summary { cursor: pointer; }
+.q .rationale p { margin: 4px 0; }
+.q .action-note { color: var(--muted); margin: 8px 0; font-size: 12px; }
+.q .without-steps .qhead, .q .without-steps .qrow { grid-template-columns: 30px minmax(0, 1fr) minmax(150px, auto); }
+.q .without-steps .qhead span:nth-child(3), .q .without-steps .nx:empty { display: none; }
+.q .without-steps .nx:not(:empty) { grid-column: 2; }
+.relevance-editor { flex-basis: 100%; }
+.relevance-editor summary { cursor: pointer; padding: 6px 0; }
 @media (max-width: 900px) {
   .q .qhead { display: none; }
-  .q .qrow { grid-template-columns: 30px minmax(0, 1fr); }
+  .q .qrow, .q .without-steps .qrow { grid-template-columns: 30px minmax(0, 1fr); }
   .q .qrow .nx, .q .qrow .rt { grid-column: 2; }
   .q .qrow .rt { flex-direction: row; justify-content: flex-start; }
 }
 .q .notebox { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 .q .notebox input { flex: 1; }
-.q .tools { display: flex; gap: 10px; align-items: center; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.q .tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
 .q .tools button { font-size: 12px; padding: 1px 8px; }
-.q .answer { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.q .answer { position: sticky; bottom: 0; z-index: 2; background: var(--bg); border-top: 1px solid var(--line);
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 0; margin-top: 16px; }
 .q .answer button, .q .answer select { font-size: 15px; padding: 8px 16px; border-radius: 8px; }
 .q .answer .hint { color: var(--muted); font-size: 12.5px; }
 .q .single { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--sc, var(--line)); border-radius: 10px; padding: 14px 16px; }
@@ -191,7 +264,7 @@ table.plan th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .pill.wait { background: var(--warn-bg); color: var(--warn); }
 #dialog { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; place-items: center; z-index: 5; }
 #dialog.open { display: grid; }
-#dialog .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; max-width: 560px; width: calc(100% - 32px); }
+#dialog .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; max-width: 640px; width: calc(100% - 32px); max-height: 90vh; overflow-y: auto; }
 #dialog h3 { margin: 0 0 8px; }
 #dialog p { margin: 8px 0; color: var(--muted); }
 #dialog .cmd { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
@@ -214,11 +287,18 @@ table.plan th { font-size: 12px; color: var(--muted); font-weight: 600; }
   <div id="steps"></div>
   <div id="gbar"><div class="track"><div class="fill" id="gfill"></div></div><span class="txt" id="gtxt"></span></div>
   <div id="actions">
+    <span id="savestate" role="status" aria-live="polite"></span>
     <button id="b-back" title="Undo your last answer and show that question again (Backspace)">← Back</button>
-    <button id="b-mode" title="Switch between one question at a time and the full overview"></button>
     <button id="b-export" class="primary">Export accepted</button>
-    <button id="b-reset" title="Forget every accept and move made on this page">Reset</button>
+    <details id="more"><summary>More</summary><div class="menu">
+      <button id="b-mode" title="Switch between one question at a time and the full overview"></button>
+      <button id="b-github" title="Review GitHub candidates and star-sort handoffs">GitHub / star-sort</button>
+      <button id="b-feedback" title="Share corrections and protect reviewed links, without applying anything">Improve suggestions</button>
+      <button id="b-backup" title="How your progress is saved; download or restore a copy">Saving &amp; backups</button>
+      <button id="b-reset" class="danger" title="Forget every accept and move made on this page">Reset</button>
+    </div></details>
   </div>
+  <nav id="runsteps" aria-label="Run progress"></nav>
 </header>
 <div id="layout">
   <nav id="side" aria-label="Destinations"></nav>
@@ -246,46 +326,176 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     ["keep", "Pinned", "stays open in the browser"],
     ["integrate", "Projects", "each project's TAB-INBOX.md"],
     ["venture-os", "Business", "Venture OS modules and the idea intake"],
-    ["learn", "Knowledge quests", "a reading queue per field in the vault"],
+    ["learn", "Learning", "one linked record per resource; understanding and practice are connected activities"],
     ["video", "YouTube playlists", "videos for yt-extract to process"],
-    ["practice", "Skills to practise", "vault Next/Dev - Practice"],
     ["backlog", "Future projects", "vault Next/Dev - Backlog"],
     ["reference", "Reference", "a clean bookmark folder per topic"],
     ["drop", "Drop", "nothing is saved; close the tab"],
   ];
-  const SECTION_OF = { intake: "venture-os" };
+  const SECTION_OF = { intake: "venture-os", practice: "learn" };
   const secColor = (r) => `var(--c-${SECTION_OF[r] || r})`;
   const projLabel = {};
   for (const p of CTX.projects || []) projLabel[p.id] = p.label;
 
   // ---- state ---------------------------------------------------------------
   // dec[item id] = {r, t, f, m, b, acc, moved}  (only items the person touched)
+  // Served by `tab-rescue review`: every change is saved to the server (out/state.sqlite).
+  // Opened as a file: browser storage, as before.
+  const SERVER = DATA.server || null;
   let dec = {};
-  try { const raw = localStorage.getItem(STORE); if (raw) dec = JSON.parse(raw) || {}; } catch (e) { dec = {}; }
-  function save() { try { localStorage.setItem(STORE, JSON.stringify(dec)); } catch (e) { /* storage unavailable */ } }
+  let meta = {};                  // setup answers ({setup: {shelves, spot}}) and progress counts
+  if (!SERVER) {
+    try { const raw = localStorage.getItem(STORE); if (raw) dec = JSON.parse(raw) || {}; } catch (e) { dec = {}; }
+    try { meta = JSON.parse(localStorage.getItem(STORE + ":meta:" + DATA.scanId) || "{}") || {}; } catch (e) { meta = {}; }
+  }
+  let rev = 0, undoCount = 0, saving = false, dirty = false, checkpointNext = false, runStatus = null;
+  async function api(method, path, body) {
+    const r = await fetch(path, { method, headers: { "Content-Type": "application/json", "X-Tab-Rescue-Token": SERVER.token },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+    let data = {};
+    try { data = await r.json(); } catch (e) { /* empty body */ }
+    if (!r.ok) { const err = new Error(data.error || data.message || `HTTP ${r.status}`); err.status = r.status; err.data = data; throw err; }
+    return data;
+  }
+  function showSave(kind, text) {
+    const s = $("savestate"); if (!s) return;
+    s.className = kind; s.textContent = text;
+  }
+  const clock = (iso) => { try { return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch (e) { return ""; } };
+  function progressStats() {
+    let open = 0, decided = 0;
+    for (const it of items) { if (done(it)) decided++; else if (!starDeferred(it)) open++; }
+    return { open, decided, total: items.length, ready: stats().ready };
+  }
+  function queueSave() { dirty = true; if (!saving) flush(); }
+  async function flush() {
+    saving = true;
+    while (dirty) {
+      dirty = false;
+      const checkpoint = checkpointNext; checkpointNext = false;
+      showSave("", "Saving…");
+      try {
+        const r = await api("PUT", "/api/state", { scanId: DATA.scanId, base: rev, state: dec, skipped: [...skipped],
+          meta: { ...meta, stats: progressStats() }, checkpoint });
+        rev = r.revision; undoCount = r.undo;
+        showSave("ok", "Saved " + clock(r.updated));
+        $("b-back").disabled = !undoCount;
+      } catch (e) {
+        if (e.status === 409 || e.status === 403) {
+          showSave("err", "Not saved");
+          dialog("This page is out of date", [el("p", null, e.message + " Nothing on disk was overwritten."),
+            btn("Reload", "primary", () => location.reload())]);
+          saving = false; return;
+        }
+        checkpointNext = checkpointNext || checkpoint; dirty = true;
+        showSave("err", "Not saved yet: retrying…");
+        await new Promise((res) => setTimeout(res, 2000));
+      }
+    }
+    saving = false;
+  }
+  async function settled() { while (saving || dirty) await new Promise((res) => setTimeout(res, 100)); }
+  window.addEventListener("beforeunload", (ev) => { if (SERVER && (saving || dirty)) { ev.preventDefault(); ev.returnValue = ""; } });
+  function save() {
+    for (const it of items) {
+      const d = dec[it.i];
+      if (d && !Object.hasOwn(d, "base")) d.base = d.moved ? it.s || null : cur(it);
+    }
+    if (SERVER) { queueSave(); return true; }
+    try { localStorage.setItem(STORE + ":meta:" + DATA.scanId, JSON.stringify(meta)); } catch (e) { /* reported below */ }
+    const raw = JSON.stringify(dec);
+    try { localStorage.setItem(STORE, raw); return true; } catch (e) {
+      try {
+        localStorage.removeItem(STORE + ":hist");
+        localStorage.setItem(STORE, raw);
+        return true;
+      } catch (retryError) {
+        dialog("Progress could not be saved", [
+          el("p", null, "Browser storage is unavailable or full. Keep this page open and download a full progress backup before reloading. Accepted decisions alone do not include unaccepted edits."),
+          btn("Download full progress backup", "primary", exportProgress),
+        ]);
+        return false;
+      }
+    }
+  }
 
   function cur(it) {              // the route this item is on now
     const d = dec[it.i];
     if (d && d.moved) return d;
+    if (d && Object.hasOwn(d, "base")) return d.base;
+    if (it.ap && it.ap.choice) return it.ap.choice;
     if (it.s) return it.s;
     return null;
   }
-  // An accept remembers which proposal it accepted ("route|target|field"). When the proposal changes
-  // later (a re-route, a merged field), the item is asked again instead of being exported silently.
-  // Accepts from before this rule are checked against the last export (it.ex).
-  const sig = (c) => c ? `${c.r}|${c.t || ""}|${c.f || ""}` : "";
+  function githubRepository(it) {
+    try {
+      const url = new URL(it.u);
+      if (url.protocol !== "https:" || url.hostname.toLowerCase() !== "github.com" || url.username || url.password || url.port) return null;
+      const parts = url.pathname.replace(/\/+$/, "").split("/").slice(1);
+      const reserved = new Set(["settings", "orgs", "users", "topics", "search", "marketplace", "features",
+        "collections", "sponsors", "notifications", "login", "signup", "explore", "codespaces", "account"]);
+      if (parts.length < 2 || reserved.has(parts[0].toLowerCase()) ||
+          !/^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i.test(parts[0]) || !/^[a-z\d_.-]+$/i.test(parts[1])) return null;
+      const repo = parts[1].replace(/\.git$/i, "");
+      if (!repo || repo === "." || repo === "..") return null;
+      return parts[0] + "/" + repo;
+    } catch (e) { if (e instanceof TypeError) return null; throw e; }
+  }
+  // Sent = handed to star-sort instead of a Reference shelf (this page, or tab-rescue's handoffs.json).
+  // Queued = sent but not (yet) found in star-sort's intake: that blocks cleanup. it.hs is read from star-sort.
+  const starSent = (it) => (dec[it.i] || {}).star_sort === "pending" || !!it.hs;
+  const starArrived = (it) => it.hs === "staged" || it.hs === "starred";
+  const starQueued = (it) => starSent(it) && !starArrived(it);
+  const starDeferred = (it) => starSent(it) && (cur(it) || {}).r === "reference";
+  // Local edits retain their captured choice. Filed decisions are reused independently of
+  // source-context checks, which still gate cleanup.
+  const sig = (c) => c ? `${c.r}|${c.t || ""}|${c.f || ""}|` +
+    JSON.stringify([c.m || "", c.b || "", c.x || "", c.o || "", [...new Set(c.related_projects || [])].sort()]) : "";
   function isAccepted(it) {
+    if (starDeferred(it)) return false;
     const d = dec[it.i];
     if (!d || !d.acc) return false;
-    if (d.moved || !it.s) return true;
-    if (d.acc === 1) return !(it.ex && it.ex !== sig(it.s));
-    return d.acc === sig(it.s);
+    if (it.reconciliation.status === "changed-context" && d.context !== it.reconciliation.source_fingerprint) return false;
+    if (d.moved || !cur(it)) return true;
+    if (d.acc === 1) return !(it.ex && it.ex !== sig(cur(it)));
+    return d.acc === sig(cur(it));
   }
-  const changed = (it) => !!(dec[it.i] && dec[it.i].acc && !isAccepted(it));
-  const accVal = (it) => (dec[it.i] && dec[it.i].moved) || !it.s ? 1 : sig(it.s);
-  const isApplied = (it) => { const c = cur(it); return !!(it.ap && c && it.ap.r === c.r && (it.ap.t || "") === (c.t || "")); };
-  const isNoise = (it) => !!(it.s && it.s.z && !(dec[it.i] && dec[it.i].moved));
-  function destKey(c) { if (!c) return ""; return c.r + "|" + (c.r === "learn" || c.r === "practice" ? (c.f || "Unfiled") : (c.t || "")); }
+  const changed = (it) => !!(dec[it.i] && dec[it.i].acc && !isAccepted(it) && !matchesFiledDecision(it));
+  const acceptance = (it) => ({ acc: (dec[it.i] && dec[it.i].moved) || !cur(it) ? 1 : sig(cur(it)),
+    context: it.reconciliation.source_fingerprint });
+  const noteFor = (it) => Object.hasOwn(dec[it.i] || {}, "note") ? dec[it.i].note : ((it.ap || {}).decision || {}).note || "";
+  const relatedFor = (it) => [...new Set((dec[it.i] || {}).related_projects ??
+    (cur(it) || {}).related_projects ?? (((it.ap || {}).decision || {}).related_projects) ?? [])]
+    .filter((p) => !((cur(it) || {}).r === "integrate" && (cur(it) || {}).t === p)).sort();
+  function decisionValue(it) {
+    const c = cur(it) || {}, moved = !!(dec[it.i] && dec[it.i].moved);
+    return { route: c.r || "", target: c.t || "", field: c.f || "", mode: c.m || "", bridge_to: c.b || "",
+      next_step: moved ? "" : c.x || "", one_liner: c.o || "", note: noteFor(it).trim().replace(/\s+/g, " "),
+      related_projects: relatedFor(it) };
+  }
+  const matchesFiledDecision = (it) => {
+    if (starDeferred(it)) return false;
+    if (!it.ap || it.ap.review_required || !cur(it)) return false;
+    const now = decisionValue(it), prev = it.ap.decision;
+    const fields = new Set(["route", "target", "field", "note", "related_projects", ...Object.keys(prev)]);
+    return [...fields].every((k) => JSON.stringify(now[k]) === JSON.stringify(prev[k] ?? (k === "related_projects" ? [] : "")));
+  };
+  const isApplied = (it) => matchesFiledDecision(it) &&
+    !(it.reconciliation.status === "changed-context" && it.ap.source_fingerprint !== it.reconciliation.source_fingerprint);
+  // it.cl = [eligible, reason], derived by tab-rescue from verified destinations (cleanup.py).
+  // Without it nothing is eligible: the applied ledger alone is not proof that a link arrived.
+  const canClose = (it) => !!(it.cl && it.cl[0]) && !starQueued(it) && !(it.sourceWarnings || []).length && !it.pin && !isSelf(it) &&
+    !!it.ap && it.ap.r !== "keep" && isApplied(it);
+  const isSelf = (it) => it.u.startsWith("file://") && it.u.split("#")[0].endsWith("/review.html") && it.u.includes("tab-rescue");
+  const isNoise = (it) => !!((cur(it) || {}).z && !(dec[it.i] && dec[it.i].moved));
+  function referenceTarget(target) {
+    const folders = DATA.referenceFolders || {};
+    const source = Object.keys(folders).sort((a, b) => b.length - a.length)
+      .find((name) => target === name || target.startsWith(name + " / "));
+    return source === undefined ? target : folders[source];
+  }
+  const learningSubject = (field) => (DATA.learningSubjects || {})[field] || field || "Unfiled";
+  function destKey(c) { if (!c) return ""; return (c.r === "practice" ? "learn" : c.r) + "|" + (c.r === "learn" || c.r === "practice" ? learningSubject(c.f) : c.r === "reference" ? referenceTarget(c.t || "Reference") : (c.t || "")); }
   function destName(c) {
     if (!c) return "not routed";
     switch (c.r) {
@@ -295,7 +505,7 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
       case "learn": return c.f || "Unfiled";
       case "practice": return "Practise · " + (c.f || "Unfiled");
       case "backlog": return c.t || "Unsorted";
-      case "reference": return c.t || "Reference";
+      case "reference": return referenceTarget(c.t || "Reference");
       case "keep": return "Stays open";
       case "video": return `YouTube · ${c.t} playlist`;
       default: return "Drop";
@@ -313,25 +523,28 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
   function groups() {           // destKey -> {key, r, t, f, name, idx[]} for routed, non-noise items
     const g = new Map();
     items.forEach((it, i) => {
-      if (isNoise(it)) return;
+      if (isNoise(it) || starDeferred(it)) return;
       const c = cur(it); if (!c) return;
       const k = destKey(c);
-      if (!g.has(k)) g.set(k, { key: k, r: c.r, t: c.t || "", f: c.f || "", name: destName(c), idx: [] });
+      const learning = c.r === "learn" || c.r === "practice";
+      if (!g.has(k)) g.set(k, { key: k, r: learning ? "learn" : c.r,
+        t: c.r === "reference" ? referenceTarget(c.t || "Reference") : c.t || "",
+        f: learning ? learningSubject(c.f) : c.f || "",
+        name: learning ? learningSubject(c.f) : destName(c), idx: [] });
       g.get(k).idx.push(i);
     });
     return g;
   }
-  function done(it) { return isAccepted(it) || isApplied(it); }
+  function done(it) { return isAccepted(it) || matchesFiledDecision(it); }
   function stats() {
     let noise = 0, noiseDone = 0, routed = 0, routedDone = 0, ready = 0, unrouted = 0, tabs = 0, tabsSaved = 0;
-    const bmNorm = new Set(items.filter((it) => it.k === "b").map((it) => it.n));
     for (const it of items) {
       const c = cur(it);
       if (!c) unrouted++;
       else if (isNoise(it)) { noise++; if (done(it)) noiseDone++; }
       else { routed++; if (done(it)) routedDone++; }
-      if (isAccepted(it) && !isApplied(it)) ready++;
-      if (it.k === "t") { tabs++; if (it.ap || bmNorm.has(it.n)) tabsSaved++; }
+      if (isAccepted(it) && !matchesFiledDecision(it)) ready++;
+      if (it.k === "t") { tabs++; if (canClose(it)) tabsSaved++; }
     }
     return { noise, noiseDone, routed, routedDone, ready, unrouted, tabs, tabsSaved };
   }
@@ -364,7 +577,7 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
       ["noise", "Clear noise", `${fmt(s.noiseDone)}/${fmt(s.noise)}`, s.noise > 0 && s.noiseDone >= s.noise],
       ["start", "Confirm destinations", s.routed ? `${fmt(s.routedDone)}/${fmt(s.routed)}` : "run route", s.routed > 0 && s.routedDone >= s.routed],
       ["export", "Export & apply", s.ready ? `${fmt(s.ready)} ready` : "nothing new", false],
-      ["close", "Close tabs", `${fmt(s.tabsSaved)}/${fmt(s.tabs)} saved`, s.tabs > 0 && s.tabsSaved >= s.tabs],
+      ["close", "Cleanup checks", `${fmt(s.tabsSaved)}/${fmt(s.tabs)} tabs ready to close`, s.tabs > 0 && s.tabsSaved >= s.tabs],
     ];
     const nowStep = s.noise > s.noiseDone ? "noise" : (s.routed > s.routedDone ? "start" : (s.ready ? "export" : "close"));
     const box = $("steps"); box.textContent = "";
@@ -373,10 +586,14 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
       st.appendChild(el("span", "n", ok ? "✓" : String(n + 1)));
       st.appendChild(el("span", "lab", lab));
       st.appendChild(el("span", "cnt", cnt));
-      st.addEventListener("click", () => v === "export" ? exportDecisions() : setView(v));
+      st.addEventListener("click", () => v === "export" ? primaryAction() : setView(v));
       box.appendChild(st);
     });
-    $("b-export").textContent = s.ready ? `Export accepted (${fmt(s.ready)})` : "Export accepted";
+    $("b-export").textContent = SERVER ? (s.ready ? `Finish: write ${fmt(s.ready)}` : "Run checklist")
+      : (s.ready ? `Export accepted (${fmt(s.ready)})` : "Export accepted");
+    $("b-export").title = SERVER ? (s.ready ? "Write the accepted decisions, then check that they arrived" : "What is left to finish this run")
+      : "Download the accepted decisions for `tab-rescue apply`";
+    renderRunSteps();
     return { s, nowStep };
   }
 
@@ -400,7 +617,10 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     const top = [navItem("Start here", "", "start", false),
       navItem("Noise", `${s.noiseDone}/${s.noise}`, "noise", s.noise > 0 && s.noiseDone >= s.noise),
       s.unrouted ? navItem("Not routed yet", String(s.unrouted), "unrouted", false) : null,
-      navItem("Close tabs", `${s.tabsSaved}/${s.tabs}`, "close", false)];
+      navItem("Cleanup checks", `${s.tabsSaved}/${s.tabs}`, "close", false),
+      navItem("Already organized", String(items.filter(matchesFiledDecision).length), "filed", false),
+      navItem("GitHub / star-sort", String(items.filter(starQueued).length) + " pending", "github", false),
+      navItem("Learning: all subjects", "", "learning", false)];
     for (const n of top) if (n) { n.classList.add("top"); side.appendChild(n); }
     const gs = sortedGroups();
     for (const [r, title] of SECTIONS) {
@@ -440,31 +660,45 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
   const HIST = STORE + ":hist", HMAX = 60;
   let hist = [];
   try { hist = JSON.parse(localStorage.getItem(HIST) || "[]") || []; } catch (e) { hist = []; }
+  // Full-state undo snapshots can exhaust localStorage and prevent decisions from saving.
+  // Retain undo in memory, including legacy history for this visit.
+  try { localStorage.removeItem(HIST); } catch (e) { /* save() reports unavailable storage */ }
   function remember() {           // call before changing dec in guided mode
+    if (SERVER) { checkpointNext = true; return; }     // the server keeps the previous state as a Back step
     hist.push(JSON.stringify({ dec, skipped: [...skipped] }));
     if (hist.length > HMAX) hist = hist.slice(-HMAX);
-    try { localStorage.setItem(HIST, JSON.stringify(hist)); } catch (e) { /* storage full: undo is best effort */ }
   }
-  function back() {
+  async function back() {
+    if (SERVER) {
+      await settled();
+      let r;
+      try { r = await api("POST", "/api/undo"); } catch (e) { if (e.status !== 404) showSave("err", e.message); return; }
+      dec = r.state || {}; meta = r.meta || {}; rev = r.revision; undoCount = r.undo;
+      skipped.clear(); (r.skipped || []).forEach((k) => skipped.add(k));
+      showSave("ok", "Saved " + clock(r.updated));
+      render(); $("main").scrollTop = 0;
+      return;
+    }
     if (!hist.length) return;
     const snap = JSON.parse(hist.pop());
-    try { localStorage.setItem(HIST, JSON.stringify(hist)); } catch (e) { /* ignore */ }
     dec = snap.dec || {}; skipped.clear(); (snap.skipped || []).forEach((k) => skipped.add(k));
     save(); render(); $("main").scrollTop = 0;
   }
 
-  const asking = (it) => !!(dec[it.i] && dec[it.i].ask && !isAccepted(it));
-  function pending(idx) { return idx.filter((i) => !done(items[i]) && !asking(items[i])); }
+  const asking = (it) => !!(dec[it.i] && dec[it.i].ask && !isAccepted(it) && !matchesFiledDecision(it));
+  function pending(idx) { return idx.filter((i) => !starDeferred(items[i]) && !done(items[i]) && !asking(items[i])); }
   const PHRASE = {
     keep: (g, n) => [`Keep these ${n} tabs open?`, "Pinned tabs you use every day, and this page while you work in it. They stay in the browser and are never closed."],
     integrate: (g, n) => [`Send these ${n} to the ${g.t} inbox?`, (projLabel[g.t] || "") + ". Each one becomes a task in the project's TAB-INBOX.md, with the next step shown on its right."],
     "venture-os": (g, n) => [`Send these ${n} to Venture OS ${MODLABEL[g.t] || g.t}?`, "Each one becomes a task in the module's TAB-INBOX.md."],
     intake: (g, n) => [`Queue these ${n} as business ideas to evaluate?`, "They go to the idea queue; `yt-extract ideas --send` files them in the Coda pipeline."],
-    learn: (g, n) => [`Add these ${n} to your ${g.f} reading queue?`, "Knowledge/Reading/" + g.f + ".md in the vault. Depth deepens a field you have, bridge links two, breadth opens a new one."],
+    learn: (g, n) => [`Add these ${n} to Learning: ${g.f}?`, "One learning record per resource. Each row keeps its subject and proposed activity; subject indexes and the practice list link to the same record. Prerequisites are not assessed yet."],
     video: (g, n) => [`Add these ${n} videos to your ${g.t} playlist?`, `apply queues them for yt-extract's ${g.t} area (state/queue/${g.t}.txt): its next scheduled poll processes them like videos in that playlist. Wrong area? Use Change / note on the row.`],
-    practice: (g, n) => [`Practise these ${n} (${g.f})?`, "Listed in Next/Dev - Practice with one drill each."],
+    practice: (g, n) => [`Practise these ${n} (${g.f})?`, "A learning record owns the exercise; the practice list and subject indexes link to it."],
     backlog: (g, n) => [`Park these ${n} under the future project “${g.t}”?`, "Next/Dev - Backlog in the vault: starting points for something you don't build yet."],
-    reference: (g, n) => [`Keep these ${n} as bookmarks in “${g.t}”?`, "They go into reference-bookmarks.html, a clean folder structure you import into the browser."],
+    reference: (g, n) => g.t === "Unsorted" ?
+      [`The AI could not tell what these ${n} are`, "They have no title, and Firefox history has none either, so only the address was there to judge. Open any you recognise and press Change / note; drop what you don't need. Yes keeps the rest together in an Unsorted bookmark folder."] :
+      [`Keep these ${n} as bookmarks in “${g.t}”?`, "They go into reference-bookmarks.html, a clean folder structure you import into the browser."],
     drop: (g, n, kind) => [kind === "b" ? `Delete these ${n} bookmarks?` : `Close these ${n} tabs without saving?`,
       "Nothing is saved for them. Untick anything worth keeping and you'll be asked about it on its own."],
     small: (g, n) => [n === 1 ? "Send this one to the destination shown?" : `Send these ${n} to the destinations shown?`,
@@ -513,12 +747,18 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     const total = items.length, d = items.filter(done).length;
     $("gfill").style.width = (total ? (100 * d / total) : 0) + "%";
     $("gtxt").textContent = `${fmt(d)} of ${fmt(total)} decided`;
-    $("b-back").disabled = !hist.length;
+    $("b-back").disabled = SERVER ? !undoCount : !hist.length;
     const box = el("div", "q"); main.appendChild(box);
+    const filed = items.filter(matchesFiledDecision).length;
+    if (filed) box.appendChild(el("p", "action-note",
+      `${filed} links already organized: unchanged recorded choices are skipped. Changed browser locations alone do not need another filing decision. Cleanup checks are separate.`));
     const unrouted = items.map((it, i) => i).filter((i) => !cur(items[i]) && !done(items[i]));
     const qs = questions();
     const open = qs.filter((q) => pending(q.idx).length);
+    if (!SERVER) box.appendChild(el("p", "action-note",
+      "Opened as a file: answers are kept in this browser only. For automatic saving on disk, finishing in one click and checking that everything arrived, run: bin/tab-rescue review"));
     const q = open.find((x) => !skipped.has(x.key));
+    if (q && setupQuestion(box)) return;
     if (q) return groupQuestion(box, q, open.length);
     const single = items.map((it, i) => i).find((i) => asking(items[i]) || (unrouted.includes(i) && !skipped.has("one|" + items[i].i)));
     if (single !== undefined) return singleQuestion(box, single);
@@ -526,11 +766,12 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
       box.appendChild(el("h2", null, `You skipped ${open.length} question${open.length > 1 ? "s" : ""}`));
       box.appendChild(el("p", "lead", "Everything else is decided. Go back to the skipped ones now, or export what you have."));
       const a = el("div", "answer");
-      a.appendChild(btn("Go back to them", "primary", () => { remember(); skipped.clear(); render(); }));
+      a.appendChild(btn("Go back to them", "primary", () => { remember(); skipped.clear(); save(); render(); }));
       a.appendChild(btn(`Export ${stats().ready} decisions`, "", exportDecisions));
       box.appendChild(a);
       return;
     }
+    if (SERVER) return renderChecklist(box);
     const s = stats();
     box.appendChild(el("h2", null, s.ready ? "All decided. Export them." : "Nothing left to decide"));
     box.appendChild(el("p", "lead", s.ready
@@ -547,7 +788,28 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     const bits = [it.h || it.u, BR[it.br] || it.br];
     if (it.g) bits.push("group: " + it.g);
     if (it.f) bits.push(it.f);
+    if (it.pin) bits.push("pinned: stays open");
+    if ((cur(it) || {}).model) bits.push("proposal by: " + cur(it).model);
+    const rec = it.reconciliation;
+    if (matchesFiledDecision(it)) bits.push("already organized");
+    else if (rec.status === "changed-context") bits.push("browser location or source details changed");
+    else bits.push(rec.status + (rec.context_comparable ? "" : " (earlier context unavailable)"));
+    if (relatedFor(it).length) bits.push("also relevant: " + relatedFor(it).join(", "));
     sub.appendChild(document.createTextNode(bits.join(" · ")));
+    const details = el("details");
+    details.appendChild(el("summary", null, `Original contexts (${rec.sources.length}) and previous decisions`));
+    for (const source of rec.sources) {
+      const line = el("div", null, [source.kind, source.browser, source.profile_path || source.profile,
+        source.group, source.folder].filter(Boolean).join(" · ") + " · ");
+      const link = el("a", null, source.title || source.url);
+      link.href = source.url; link.title = source.url; link.target = "_blank"; link.rel = "noreferrer noopener";
+      line.appendChild(link); details.appendChild(line);
+    }
+    for (const [key, previous] of Object.entries(rec.previous_decisions)) {
+      details.appendChild(el("div", null, key.split("|", 1)[0] + ": " + previous.route +
+        " " + (previous.target || previous.field || "") + " (recorded, destination not verified)"));
+    }
+    sub.appendChild(details);
     return sub;
   }
   function comment(c, r) {        // the model's next step (or why, for drops) for one item
@@ -579,12 +841,148 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     });
     return sel;
   }
-  function setNote(it, text) {
+  function setNote(it, text, persist = true) {
     const t = text.trim();
     const d = dec[it.i] || {};
-    if (t) d.note = t; else delete d.note;
+    d.note = t;
     if (Object.keys(d).length) dec[it.i] = d; else delete dec[it.i];
+    if (persist) save();
+  }
+  let projectPickerId = 0;
+  let bulkActionId = 0;
+  function projectPicker(selected, onChange, { multiple = true, exclude = "" } = {}) {
+    const box = el("div", "project-picker");
+    const search = el("input"); search.type = "search"; search.placeholder = "Search projects...";
+    search.setAttribute("aria-label", "Search projects");
+    box.appendChild(search);
+    const list = el("div", "project-options");
+    const empty = el("p", null, "No matching projects."); empty.hidden = true;
+    const chosen = new Set(selected);
+    const name = "project-picker-" + ++projectPickerId;
+    const rows = [];
+    for (const p of (CTX.projects || []).filter((p) => p.id !== exclude).slice().sort((a, b) => a.id.localeCompare(b.id))) {
+      const label = el("label", "project-option");
+      const input = el("input"); input.type = multiple ? "checkbox" : "radio";
+      if (!multiple) input.name = name;
+      input.checked = chosen.has(p.id);
+      const text = p.label && p.label !== p.id ? `${p.id} - ${p.label}` : p.id;
+      label.appendChild(input); label.appendChild(el("span", null, text));
+      input.addEventListener("change", () => {
+        if (!multiple) { chosen.clear(); rows.forEach((row) => { if (row.input !== input) row.input.checked = false; }); }
+        if (input.checked) chosen.add(p.id); else chosen.delete(p.id);
+        onChange([...chosen].sort());
+      });
+      rows.push({ label, input, text: text.toLowerCase() }); list.appendChild(label);
+    }
+    search.addEventListener("input", () => {
+      const query = search.value.trim().toLowerCase();
+      rows.forEach((row) => { row.label.hidden = !row.text.includes(query); });
+      empty.hidden = rows.some((row) => !row.label.hidden);
+    });
+    box.appendChild(list); box.appendChild(empty);
+    return box;
+  }
+  function relevanceEditor(it, copies = [it]) {
+    const details = el("details", "relevance-editor");
+    const summary = el("summary");
+    const paint = () => { summary.textContent = "Also relevant to (no duplicate tasks): " + (relatedFor(it).join(", ") || "choose projects"); };
+    paint(); details.appendChild(summary);
+    details.appendChild(projectPicker(relatedFor(it), (selected) => {
+      remember();
+      for (const copy of copies) {
+        dec[copy.i] = dec[copy.i] || {};
+        dec[copy.i].related_projects = selected;
+      }
+      save(); paint(); refreshChrome();
+    }, { exclude: (cur(it) || {}).r === "integrate" ? cur(it).t : "" }));
+    return details;
+  }
+  function bulkOptions(idx) {
+    const video = idx.length && idx.every((i) => isVideo(items[i].u));
+    return destOptions(video ? items[idx[0]] : null).map(([label, choices]) => [label,
+      choices.filter(([v]) => v.r !== "intake" && (v.r !== "keep" || idx.every((i) => items[i].k === "t")))
+        .map(([v, text]) => [v.r === "practice" ? { ...v, m: (CTX.fields || []).includes(v.f) ? "depth" : "breadth" } : v, text]),
+    ]).filter(([, choices]) => choices.length);
+  }
+  function moveMany(idx, destination, create = false, onMoved = null) {
+    if (!idx.length) return;
+    const available = bulkOptions(idx).flatMap(([, choices]) => choices);
+    let choice = available.find(([v]) => !v.ask && v.r === destination.r &&
+      (v.t || "") === (destination.t || "") && (v.f || "") === (destination.f || ""));
+    if (!choice && create && available.some(([v]) => v.ask && v.r === destination.r)) {
+      const name = ((destination.r === "learn" ? destination.f : destination.t) || "").trim();
+      if (name && name.length <= 100) choice = [destination.r === "learn" ?
+        {r: "learn", f: name, m: (CTX.fields || []).includes(name) ? "depth" : "breadth"} :
+        {r: destination.r, t: name}, name];
+    }
+    if (!choice) throw new Error("Choose an available bulk destination.");
+    remember();
+    const action = `batch:${Date.now()}:${++bulkActionId}:${items[idx[0]].i}`;
+    for (const i of idx) { moveTo(i, choice[0], false); dec[items[i].i].action = action; }
     save();
+    if (onMoved) { onMoved(idx, choice[0]); refreshChrome(); }
+    else render();
+  }
+  function linkCount(idx) { return new Set(idx.map((i) => items[i].k + "|" + (items[i].n || i))).size; }
+  function bulkDestinationDialog(idx, onMoved = null) {
+    if (!idx.length) return;
+    const n = linkCount(idx);         // identical copies are one link
+    let destination = null, creating = false, creator = null;
+    const send = btn(`Move and accept ${n}`, "primary", () => {
+      if (!destination) return;
+      moveMany(idx, destination, creating, onMoved);
+      $("dialog").classList.remove("open");
+    });
+    send.disabled = true;
+    const picker = el("div", "destination-picker");
+    const search = el("input"); search.type = "search"; search.placeholder = "Search Music Theory, M3, a project, or a reference folder...";
+    search.setAttribute("aria-label", "Search destinations");
+    picker.appendChild(search);
+    const list = el("div", "destination-options");
+    const name = el("input"); name.type = "text"; name.maxLength = 100; name.hidden = true;
+    name.setAttribute("aria-label", "New destination name");
+    name.addEventListener("input", () => {
+      const value = name.value.trim();
+      destination = value && creator ? (creator.r === "learn" ? {r:"learn", f:value} : {r:creator.r, t:value}) : null;
+      send.disabled = !destination;
+      send.textContent = destination ? `Move ${n} to ${value}` : `Move and accept ${n}`;
+    });
+    const rows = [], sections = [];
+    for (const [label, choices] of bulkOptions(idx)) {
+      const section = el("section");
+      section.appendChild(el("h4", "destination-group", label || "Other"));
+      const children = [];
+      for (const [v, text] of choices) {
+        const row = btn("", "destination-option", () => {
+          creating = !!v.ask; creator = creating ? v : null;
+          destination = creating ? null : v;
+          name.hidden = !creating; name.value = "";
+          if (creating) { name.placeholder = v.ask; name.focus(); }
+          rows.forEach((entry) => entry.row.setAttribute("aria-pressed", String(entry.row === row)));
+          send.textContent = creating ? `Move and accept ${n}` : `Move ${n} to ${text}`;
+          send.disabled = creating;
+        });
+        row.setAttribute("aria-pressed", "false");
+        row.appendChild(el("span", null, text));
+        if (v.r === "integrate" && projLabel[v.t]) row.appendChild(el("small", null, projLabel[v.t]));
+        const entry = { row, text: `${label} ${text} ${v.r === "integrate" ? projLabel[v.t] || "" : ""}`.toLowerCase() };
+        rows.push(entry); children.push(entry); section.appendChild(row);
+      }
+      sections.push({ section, children }); list.appendChild(section);
+    }
+    const empty = el("p", null, "No matching destinations. Try a project id, field name, M3, or reference folder."); empty.hidden = true;
+    search.addEventListener("input", () => {
+      const query = search.value.trim().toLowerCase();
+      rows.forEach((entry) => { entry.row.hidden = !entry.text.includes(query); });
+      sections.forEach(({section, children}) => { section.hidden = children.every((entry) => entry.row.hidden); });
+      empty.hidden = rows.some((entry) => !entry.row.hidden);
+    });
+    picker.appendChild(list); picker.appendChild(empty); picker.appendChild(name);
+    dialog(`Move ${n} selected link${n === 1 ? "" : "s"}`, [
+      el("p", null, "Choose one primary destination. This accepts the selected links for export; notes and secondary projects stay intact. Back undoes the batch. Nothing is applied now."),
+      picker, send,
+    ]);
+    search.focus();
   }
   function groupQuestion(box, q, left) {
     const idx = pending(q.idx);
@@ -592,69 +990,141 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     box.style.setProperty("--sc", q.r === "noise" ? "var(--c-noise)" : secColor(r));
     const sec = q.r === "noise" ? "Noise" : (SECTIONS.find((x) => x[0] === sectionOf(r)) || [])[1];
     box.appendChild(el("div", "tag", `${sec} · ${left} question${left > 1 ? "s" : ""} left`));
-    const [title, lead] = PHRASE[q.r](q.g, idx.length, q.kind);
-    box.appendChild(el("h2", null, title));
+    const uniq = (list) => new Set(list.map((i) => items[i].k + "|" + (items[i].n || i))).size;
+    const [title, lead] = PHRASE[q.r](q.g, uniq(idx), q.kind);
+    const heading = el("h2", null, title);
+    box.appendChild(heading);
     box.appendChild(el("p", "lead", lead));
+    const recovery = el("div", "star-recovery"); box.appendChild(recovery);
+    const paintRecovery = () => {
+      const queued = items.filter(starQueued).length;
+      recovery.hidden = !queued; recovery.textContent = "";
+      if (!queued) return;
+      recovery.appendChild(el("span", null, SERVER ? `${queued} GitHub links are not in star-sort yet.`
+        : `${queued} GitHub links pending locally; download/import not verified.`));
+      recovery.appendChild(btn(SERVER ? "Stage them in star-sort" : "Re-download pending GitHub intake", "", reexportStarSort));
+      recovery.appendChild(btn("Return pending GitHub links to review", "", () =>
+        returnStarSort(items.map((it, i) => i).filter((i) => starQueued(items[i])))));
+    };
+    paintRecovery();
     const nChanged = idx.filter((i) => changed(items[i])).length;
-    if (nChanged) box.appendChild(el("p", "lead changed", `${nChanged} of these you accepted before for a different destination. The proposal changed since (merged field, YouTube playlist, stack folder), so it is asked again.`));
+    if (nChanged) box.appendChild(el("p", "lead changed", `${nChanged} earlier choices are not recorded as applied with these details. Your edits are preserved; confirm or change them below.`));
     const ticked = new Set(idx);
+    const rows = new Map(), checkboxes = new Map();
+    const links = (set) => new Set([...set].map((i) => rows.get(i) || i)).size;
+    const copyGroups = new Map();
+    for (const i of idx) {
+      const it = items[i];
+      // Identical copies (same link, same suggestion, same edits) share one row in every question.
+      // The folder only matters where it decides the bookmark shelf (Reference).
+      const c = cur(it) || {};
+      const key = it.n ? JSON.stringify([it.k, it.n, it.u, it.t, c, noteFor(it), relatedFor(it), changed(it),
+          it.ex || "", it.br || "", it.pr || "", it.pp || "", c.r === "reference" ? it.f || "" : "",
+          it.sourceWarnings || []]) : `row:${i}`;
+      if (!copyGroups.has(key)) copyGroups.set(key, []);
+      copyGroups.get(key).push(i);
+    }
+    const duplicateCount = idx.length - copyGroups.size;
+    if (duplicateCount) box.appendChild(el("p", "action-note",
+      `${duplicateCount} identical copies grouped below. Each row's selection and edits affect all its copies. Source records are retained; nothing is deleted.`));
+    const movedNotice = el("p", "action-note"); movedNotice.setAttribute("role", "status");
+    const onMoved = (moved, destination, deferred = false, sentCount = moved.length) => {
+      const removedRows = new Set();
+      for (const i of moved) {
+        ticked.delete(i);
+        const pos = idx.indexOf(i);
+        if (pos >= 0) idx.splice(pos, 1);
+        removedRows.add(rows.get(i));
+      }
+      for (const row of removedRows) row?.remove();
+      if (!idx.length) { render(); return; }
+      heading.textContent = PHRASE[q.r](q.g, uniq(idx), q.kind)[0];
+      movedNotice.textContent = deferred ?
+        `Queued ${sentCount} GitHub link${sentCount === 1 ? "" : "s"} locally; download/import not verified. Use GitHub / star-sort to re-download or return them to review. Other selections are unchanged.` :
+        `Moved and accepted ${linkCount(moved)} link${linkCount(moved) === 1 ? "" : "s"} to ${destName(destination)}. Remaining links and checkboxes are unchanged. Back undoes this move.`;
+      paintYes(); updateCount(); paintRecovery();
+    };
     const list = el("div", "qlist");
+    if (!idx.some((i) => (cur(items[i]) || {}).x)) list.classList.add("without-steps");
     const hd = el("div", "qhead");
     ["", "Page", q.r === "drop" || q.r === "noise" ? "Why" : "Next step", ""].forEach((x) => hd.appendChild(el("span", null, x)));
     list.appendChild(hd);
     const yes = btn("", "primary", () => answer());
+    const bulk = btn("", "", () => bulkDestinationDialog([...ticked], onMoved));
+    const drop = btn("", "danger", () => moveMany([...ticked], { r: "drop" }, false, onMoved),
+      "Mark the ticked links as drop for export. Nothing is deleted now; Back undoes this batch.");
+    const github = btn("", "", () => starSortDialog([...ticked].filter((i) => githubRepository(items[i])),
+      (sent, total) => onMoved(sent, null, true, total)));
     const verb = { noise: "drop", drop: "drop", keep: "keep", reference: "bookmark", video: "add", learn: "add", practice: "add" }[q.r] || "send";
-    const movedHere = () => idx.filter((i) => dec[items[i].i] && dec[items[i].i].moved).length;
     const paintYes = () => {
-      const m = movedHere();
-      yes.textContent = ticked.size ? `Yes, ${verb} ${ticked.size}` + (m ? ` (and move ${m})` : "") : (m ? `Move ${m}, ask me about the rest` : "None of them: ask me one by one");
+      const n = links(ticked);     // one per row: identical copies count once
+      yes.textContent = n ? `Yes, ${verb} ${n}` : "None of them: ask me one by one";
+      bulk.textContent = `Move selected (${n})...`;
+      bulk.disabled = !ticked.size;
+      drop.textContent = `Drop selected (${n})`;
+      drop.disabled = !ticked.size;
+      const count = [...ticked].filter((i) => githubRepository(items[i])).length;
+      github.textContent = `Send GitHub to star-sort (${count})`;
+      github.disabled = !count;
     };
-    for (const i of idx) {
+    for (const copies of copyGroups.values()) {
+      const i = copies[0];
       const it = items[i], c = cur(it);
       const row = el("div", "qrow");
+      copies.forEach((j) => rows.set(j, row));
       const lab = el("label", "cb");
       const cb = el("input"); cb.type = "checkbox"; cb.checked = true; cb.title = "Untick: ask me about this one on its own";
-      cb.addEventListener("change", () => { cb.checked ? ticked.add(i) : ticked.delete(i); row.classList.toggle("off", !cb.checked); paintYes(); });
+      copies.forEach((j) => checkboxes.set(j, cb));
+      cb.addEventListener("change", () => {
+        copies.forEach((j) => { if (idx.includes(j)) cb.checked ? ticked.add(j) : ticked.delete(j); });
+        row.classList.toggle("off", !cb.checked); paintYes();
+      });
       lab.appendChild(cb); row.appendChild(lab);
       const m = el("div");
       const a = el("a", null, it.t || it.u); a.href = it.u; a.target = "_blank"; a.rel = "noreferrer noopener"; a.title = it.u;
       m.appendChild(a); m.appendChild(itemSub(it));
+      if (copies.length > 1)
+        m.appendChild(el("span", "badge mode", `${copies.length} identical copies - one shared decision`));
+      if (c && (c.r === "learn" || c.r === "practice"))
+        m.appendChild(el("span", "badge mode", `${c.f || "Unfiled"} · ${c.r === "practice" ? "Practise" : "Understand"}`));
       row.appendChild(m);
       const nx = el("div", "nx");
       const paintNx = () => {
-        nx.textContent = comment(cur(it), q.r === "small" ? (cur(it) || {}).r : q.r);
+        nx.textContent = (cur(it) || {}).x || "";
         const d = dec[it.i];
         if (d && d.note) nx.appendChild(el("span", "note", "✎ " + d.note));
       };
       paintNx();
+      if (c && c.y) {
+        const rationale = el("details", "rationale");
+        rationale.appendChild(el("summary", null, c.x ? "Why this destination?" : "Routing reason"));
+        rationale.appendChild(el("p", null, c.y));
+        m.appendChild(rationale);
+        if (!c.x) nx.textContent = "";
+      }
       row.appendChild(nx);
       const rt = el("div", "rt");
       const badge = el("span", "badge mode", destName(c));
       if (q.r === "small" || changed(it)) rt.appendChild(badge);
       let was = null;
       if (changed(it)) {
-        const [er, et, ef] = (it.ex || "").split("|");
-        was = el("span", "badge", "was: " + (it.ex ? destName({ r: er, t: et, f: ef }) : "another proposal"));
-        was.title = "You accepted this before; the proposal changed since";
+        was = el("span", "badge", "Needs confirmation: not recorded as applied");
+        was.title = "Your current choice does not match an applied record; browser location changes alone do not reopen matching applied choices";
         rt.appendChild(was);
       }
       const edit = el("div", "qedit"); edit.style.display = "none";
-      const sel = destSelect(it, "Move to…", (v) => {
-        remember();
-        moveTo(i, v, true);
-        ticked.delete(i); cb.checked = true; cb.disabled = true;
-        row.classList.remove("off"); row.classList.add("moved");
-        badge.textContent = "→ " + destName(cur(it));
-        if (!badge.parentNode) rt.prepend(badge);
-        if (was) was.remove();
-        paintNx(); paintYes();
-      });
-      const note = el("input"); note.type = "text"; note.value = (dec[it.i] || {}).note || "";
+      const sel = btn("Change destination...", "", () => bulkDestinationDialog(copies.filter((j) => idx.includes(j)), onMoved));
+      const note = el("input"); note.type = "text"; note.value = noteFor(it);
       note.placeholder = "Your note: why you kept it / what it's for (goes with it to the destination)";
       let noted = false;
-      note.addEventListener("input", () => { if (!noted) { remember(); noted = true; } setNote(it, note.value); paintNx(); });
+      note.addEventListener("input", () => {
+        if (!noted) { remember(); noted = true; }
+        copies.forEach((j) => setNote(items[j], note.value, false));
+        save(); paintNx();
+      });
       note.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); edit.style.display = "none"; } });
       edit.appendChild(sel); edit.appendChild(note);
+      edit.appendChild(relevanceEditor(it, copies.map((j) => items[j])));
       edit.appendChild(btn("Done", "", () => { edit.style.display = "none"; }));
       rt.appendChild(btn("Change / note", "", () => {
         const show = edit.style.display === "none";
@@ -666,24 +1136,55 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
       list.appendChild(row);
     }
     box.appendChild(list);
-    const tools = el("div", "tools");
-    const boxes = () => list.querySelectorAll('.cb input:not(:disabled)');
-    tools.appendChild(btn("Tick all", "", () => { boxes().forEach((x) => { if (!x.checked) x.click(); }); }));
-    tools.appendChild(btn("Untick all", "", () => { boxes().forEach((x) => { if (x.checked) x.click(); }); }));
-    tools.appendChild(el("span", null, "Unticked rows come back at the end, one at a time, so you can pick where each one goes."));
-    box.appendChild(tools);
+    const tools = el("div", "selection-bar");
+    const count = el("span", "selection-count");
+    const search = el("input"); search.type = "search"; search.id = "filter"; search.value = "";
+    search.placeholder = "Search title or URL, e.g. github.com";
+    search.setAttribute("aria-label", "Search links in this question");
+    const matches = (i) => `${items[i].t || ""}\n${items[i].u}`.toLowerCase().includes(search.value.trim().toLowerCase());
+    const markShown = (checked, only = false) => {
+      for (const i of idx) {
+        if (!only && !matches(i)) continue;
+        const mark = checked && matches(i);
+        checkboxes.get(i).checked = mark;
+        mark ? ticked.add(i) : ticked.delete(i);
+        rows.get(i).classList.toggle("off", !mark);
+      }
+      paintYes(); updateCount();
+    };
+    tools.appendChild(search);
+    tools.appendChild(btn("Select only matches", "", () => markShown(true, true),
+      "Tick matching links and untick every other link in this question. No decisions are accepted."));
+    tools.appendChild(btn("Tick shown", "", () => markShown(true)));
+    tools.appendChild(btn("Untick shown", "", () => markShown(false)));
+    tools.appendChild(bulk);
+    if (idx.some((i) => githubRepository(items[i]))) tools.appendChild(github);
+    tools.prepend(count);
+    const updateCount = () => {
+      const hidden = [...ticked].filter((i) => !matches(i)).length;
+      count.textContent = `${links(ticked)} of ${links(idx)} selected` + (search.value.trim() ?
+        ` · ${idx.filter(matches).length} matches` + (hidden ? ` · ${hidden} selected hidden` : "") : "");
+    };
+    search.addEventListener("input", () => {
+      for (const i of idx) rows.get(i).hidden = !matches(i);
+      updateCount();
+    });
+    list.addEventListener("change", updateCount); updateCount();
+    box.insertBefore(tools, list);
+    box.insertBefore(movedNotice, list);
+    box.appendChild(el("p", "action-note", "Untick to leave a link for later. Moving accepts the selected links; exporting does not apply them."));
     const ans = el("div", "answer");
     paintYes();
     ans.appendChild(yes);
-    ans.appendChild(btn("Skip for now", "", () => { remember(); skipped.add(q.key); render(); }));
+    ans.appendChild(drop);
+    ans.appendChild(btn("Skip for now", "", () => { remember(); skipped.add(q.key); save(); render(); }));
     ans.appendChild(el("span", "hint", "Enter = yes · S = skip · Backspace = back"));
     box.appendChild(ans);
     function answer() {
       remember();
       for (const i of idx) {
         const it = items[i];
-        if (dec[it.i] && dec[it.i].moved) continue;           // moved with Change: already decided
-        dec[it.i] = Object.assign(dec[it.i] || {}, ticked.has(i) ? { acc: accVal(it) } : { ask: 1 });
+        dec[it.i] = Object.assign(dec[it.i] || {}, ticked.has(i) ? acceptance(it) : { ask: 1 });
         if (ticked.has(i)) delete dec[it.i].ask; else delete dec[it.i].acc;
       }
       save(); render(); $("main").scrollTop = 0;
@@ -701,9 +1202,9 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     card.appendChild(a); card.appendChild(itemSub(it));
     if (c) card.appendChild(el("div", "was", `Proposed: ${destName(c)}` + (c.x ? ` → ${c.x}` : c.y ? ` (${c.y})` : "")));
     const nb = el("div", "notebox");
-    const note = el("input"); note.type = "text"; note.value = (dec[it.i] || {}).note || "";
+    const note = el("input"); note.type = "text"; note.value = noteFor(it);
     note.placeholder = "Your note (optional): why you kept it / what it's for. It goes with it to the destination.";
-    nb.appendChild(note); card.appendChild(nb);
+    nb.appendChild(note); card.appendChild(nb); card.appendChild(relevanceEditor(it));
     box.appendChild(card);
     const opts = el("div", "opts");
     const pick = (v) => { remember(); moveTo(i, v); setNote(it, note.value); render(); $("main").scrollTop = 0; };
@@ -720,6 +1221,7 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     } else {
       if (it.k === "t") choice("Keep open", "like a pinned tab", { r: "keep" });
       choice("Reference: Tools", "a bookmark folder", { r: "reference", t: "Tools" });
+      choice("Keep for later: Unsorted", "intent unclear; no invented task", { r: "reference", t: "Unsorted" });
     }
     box.appendChild(opts);
     const ans = el("div", "answer");
@@ -738,8 +1240,12 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     rowsShown = [];
     if (view === "start") return renderStart(main, s, nowStep);
     if (view === "close") return renderClose(main);
+    if (view === "github") return renderGithub(main);
     let title = "", sub = "", idx = [], bulk = null;
-    if (view === "noise") {
+    if (view === "filed") {
+      title = "Already organized"; sub = "These choices match the applied history and are skipped in guided review. This is not verification of destination contents or permission to delete originals.";
+      idx = items.map((it, i) => i).filter((i) => matchesFiledDecision(items[i]));
+    } else if (view === "noise") {
       title = "Noise"; sub = "Duplicates, search and login pages, browser pages, tabs you already bookmarked. Accept to drop them, or move one you want to keep.";
       idx = items.map((it, i) => i).filter((i) => isNoise(items[i]));
       if (noiseCat) idx = idx.filter((i) => items[i].s.g === noiseCat);
@@ -747,6 +1253,10 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     } else if (view === "unrouted") {
       title = "Not routed yet"; sub = "Run  python3 -m tab_rescue route  to get a proposed destination for these, or move them yourself.";
       idx = items.map((it, i) => i).filter((i) => !cur(items[i]));
+    } else if (view === "learning") {
+      title = "Learning"; sub = "Subjects describe what you learn; activities describe how. Both point to one resource record. Existing approvals are unchanged.";
+      idx = items.map((it, i) => i).filter((i) => ["learn", "practice"].includes((cur(items[i]) || {}).r));
+      bulk = "Accept all shown";
     } else if (view === "search") {
       title = "Search"; sub = "All items";
       idx = items.map((it, i) => i);
@@ -765,8 +1275,26 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     head.appendChild(fi);
     head.appendChild(el("span", "grow"));
     if (bulk) head.appendChild(btn(bulk, "primary", () => { acceptMany(listIdx()); }, "Accept every row shown (filtered rows only, if filtering)"));
+    if (idx.some((i) => githubRepository(items[i])))
+      head.appendChild(btn("Send GitHub shown to star-sort", "", () => starSortDialog(listIdx().filter((i) => githubRepository(items[i])))));
     main.appendChild(head);
     if (sub) main.appendChild(el("p", "sub", sub)).style.cssText = "margin:-4px 0 12px;color:var(--muted)";
+    let activity = "", subject = "";
+    if (view === "learning" || idx.some((i) => ["learn", "practice"].includes((cur(items[i]) || {}).r))) {
+      const filters = el("div", "chips");
+      const activitySelect = el("select"); activitySelect.setAttribute("aria-label", "Learning activity");
+      for (const [value, label] of [["", "All activities"], ["learn", "Understand"], ["practice", "Practise"]]) {
+        const option = el("option", null, label); option.value = value; activitySelect.appendChild(option);
+      }
+      activitySelect.addEventListener("change", () => { activity = activitySelect.value; fillList(); });
+      filters.appendChild(activitySelect);
+      const subjectSelect = el("select"); subjectSelect.setAttribute("aria-label", "Learning subject");
+      for (const value of ["", ...[...new Set(idx.map((i) => learningSubject((cur(items[i]) || {}).f)))].sort()]) {
+        const option = el("option", null, value || "All subjects"); option.value = value; subjectSelect.appendChild(option);
+      }
+      subjectSelect.addEventListener("change", () => { subject = subjectSelect.value; fillList(); });
+      filters.appendChild(subjectSelect); main.appendChild(filters);
+    }
     if (view === "noise") {
       const counts = new Map();
       items.forEach((it) => { if (isNoise(it)) counts.set(it.s.g, (counts.get(it.s.g) || 0) + 1); });
@@ -785,7 +1313,9 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     let base = idx;
     function listIdx() {
       const q = filterText.trim().toLowerCase();
-      return q ? base.filter((i) => hay[i].includes(q)) : base;
+      return base.filter((i) => (!q || hay[i].includes(q)) &&
+        (!activity || (cur(items[i]) || {}).r === activity) &&
+        (!subject || learningSubject((cur(items[i]) || {}).f) === subject));
     }
     function fillList() {
       list.textContent = "";
@@ -807,13 +1337,14 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
 
   function renderStart(main, s, nowStep) {
     const box = el("div", "intro");
-    box.appendChild(el("h2", null, "Every tab gets one destination"));
+    box.appendChild(el("h2", null, "One primary home, several possible uses"));
     const p = el("p");
-    p.innerHTML = "Tabs and bookmarks are proposed for a <b>project inbox</b>, <b>Venture OS</b>, a <b>knowledge field</b> " +
-      "(depth, bridge or breadth), a clean <b>reference</b> folder, or <b>drop</b>. Nothing in your browser changes. " +
-      "Accept the destinations that look right, open the ones that don't and move single tabs, then export. " +
-      "<code>apply</code> writes them where they belong, and every saved tab can be closed.";
+    p.textContent = "Review new links and changed filing choices. Unchanged applied choices are reused, even if a bookmark moved folders. " +
+      "Export new decisions, then apply them to write the links. Nothing here closes tabs or deletes bookmarks.";
     box.appendChild(p);
+    box.appendChild(el("p", null, `${items.filter(matchesFiledDecision).length} source entries already organized and skipped. ` +
+      "Destination contents must still be checked before removing originals."));
+    for (const warning of DATA.sourceWarnings || []) box.appendChild(el("p", "changed", warning));
     const nb = el("div", "nextbox");
     nb.appendChild(el("span", "what", "Next:"));
     if (!s.routed && s.unrouted) {
@@ -829,8 +1360,8 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
       nb.appendChild(el("span", null, `${s.ready} accepted tabs are ready.`));
       nb.appendChild(btn("Export accepted", "primary", exportDecisions));
     } else {
-      nb.appendChild(el("span", null, "Close the tabs that are saved."));
-      nb.appendChild(btn("Close tabs", "primary", () => setView("close")));
+      nb.appendChild(el("span", null, "Check destinations before removing originals."));
+      nb.appendChild(btn("Cleanup checks", "primary", () => setView("close")));
     }
     box.appendChild(nb);
     main.appendChild(box);
@@ -880,41 +1411,45 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
 
   function renderClose(main) {
     const head = el("div"); head.id = "viewhead";
-    head.appendChild(el("h2", null, "Close tabs"));
+    head.appendChild(el("h2", null, "Cleanup checks"));
     main.appendChild(head);
     const intro = el("p");
     intro.style.cssText = "margin:-4px 0 12px;color:var(--muted)";
-    intro.textContent = "A tab is saved once apply has written it to its destination (or it is already a bookmark). " +
-      "Groups marked Close can go in one go: right-click the group and close it. Accepted but not yet exported tabs are not counted.";
+    intro.textContent = "A tab or bookmark is ready to remove only when its link was found at its destination (or you chose to drop it), " +
+      "it did not move since the decision, and nothing keeps it open. tab-rescue never removes anything itself." +
+      (items.some((it) => it.cl) ? "" : " No verification yet: run bin/tab-rescue verify.");
     main.appendChild(intro);
-    const bmNorm = new Set(items.filter((it) => it.k === "b").map((it) => it.n));
-    const saved = (it) => !!it.ap || (it.k === "t" && bmNorm.has(it.n));
+    const saved = (it) => canClose(it);
     const tg = new Map(), bf = new Map();
     items.forEach((it, i) => {
       const m = it.k === "t" ? tg : bf;
-      const k = it.k === "t" ? (it.g || "(no group)") + " · " + (BR[it.br] || it.br) : (it.f || "(top level)");
+      const k = (it.k === "t" ? (it.g || "(no group)") : (it.f || "(top level)")) +
+        " · " + (BR[it.br] || it.br) + " / " + (it.pp || it.pr);
       if (!m.has(k)) m.set(k, []);
       m.get(k).push(i);
     });
-    function table(title, m, verb) {
+    function table(title, m) {
       const h = el("div", "section-h"); h.appendChild(el("h3", null, title)); main.appendChild(h);
       const tb = el("table", "plan");
-      const tr0 = el("tr"); ["", "Where", "Saved", "Left to decide"].forEach((x) => tr0.appendChild(el("th", null, x))); tb.appendChild(tr0);
+      const tr0 = el("tr");       ["", "Where", "Ready to remove", "Blocked items"].forEach((x) => tr0.appendChild(el("th", null, x))); tb.appendChild(tr0);
       const rows = [...m.entries()].sort((a, b) => b[1].length - a[1].length);
       for (const [k, idx] of rows) {
         const sv = idx.filter((i) => saved(items[i])).length;
         const tr = el("tr");
-        const td0 = el("td"); td0.appendChild(el("span", "pill " + (sv === idx.length ? "go" : "wait"), sv === idx.length ? verb : "wait"));
+        const td0 = el("td"); td0.appendChild(el("span", "pill " + (sv === idx.length ? "go" : "wait"), sv === idx.length ? "Ready" : "Blocked"));
         tr.appendChild(td0);
         tr.appendChild(el("td", null, k));
         tr.appendChild(el("td", null, `${sv}/${idx.length}`));
         const left = idx.filter((i) => !saved(items[i]));
         const td = el("td");
         if (left.length) {
-          td.appendChild(btn(`${left.length} tab${left.length > 1 ? "s" : ""}`, "", () => {
+          const why = {};
+          for (const i of left) { const r = starQueued(items[i]) ? "GitHub handoff pending" : (items[i].cl ? items[i].cl[1] : "not verified"); why[r] = (why[r] || 0) + 1; }
+          td.title = Object.entries(why).map(([r, n]) => `${n} ${r}`).join("\n");
+          td.appendChild(btn(`${left.length} item${left.length > 1 ? "s" : ""}: ${Object.entries(why).sort((a, b) => b[1] - a[1])[0][0]}`, "", () => {
             view = "search"; render(); rowsShown = left;
             const list = $("list"); list.textContent = ""; for (const i of left) list.appendChild(makeRow(i));
-            $("viewhead").querySelector("h2").textContent = "Left in " + k;
+            $("viewhead").querySelector("h2").textContent = "Cleanup checks for " + k;
           }));
         }
         tr.appendChild(td);
@@ -922,8 +1457,8 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
       }
       main.appendChild(tb);
     }
-    table("Open tabs by tab group", tg, "close");
-    table("Bookmark folders (delete after importing reference-bookmarks.html)", bf, "delete");
+    table("Open tabs by tab group", tg);
+    table("Bookmark folders (check destinations before removal)", bf);
   }
 
   // ---- rows ---------------------------------------------------------------------------
@@ -934,13 +1469,7 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     const m = el("div", "main");
     const a = el("a", null, it.t || it.u); a.href = it.u; a.target = "_blank"; a.rel = "noreferrer noopener"; a.title = it.u;
     m.appendChild(a);
-    const bits = [it.h || it.u, BR[it.br] || it.br];
-    if (it.g) bits.push("group: " + it.g);
-    if (it.f) bits.push(it.f);
-    if (it.pin) bits.push("pinned");
-    const subl = el("div", "sub");
-    subl.appendChild(el("span", "kind " + it.k, it.k === "t" ? "tab" : "bookmark"));
-    subl.appendChild(document.createTextNode(bits.join(" · ")));
+    const subl = itemSub(it);
     m.appendChild(subl);
     const stepLine = el("div", "step-t");
     m.appendChild(stepLine);
@@ -962,7 +1491,9 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     line.style.display = line.textContent ? "" : "none";
     if (c && c.y) line.title = c.y;
     const ctl = row.querySelector(".ctl"); ctl.textContent = "";
-    if (isApplied(it)) ctl.appendChild(el("span", "badge saved", "saved"));
+    if (matchesFiledDecision(it)) ctl.appendChild(el("span", "badge saved", "already organized"));
+    if (c && (c.r === "learn" || c.r === "practice"))
+      ctl.appendChild(el("span", "badge mode", `${c.f || "Unfiled"} · ${c.r === "practice" ? "Practise" : "Understand"}`));
     if (c && c.r === "learn" && c.m) ctl.appendChild(el("span", "badge mode", c.m === "bridge" && c.b ? "bridge → " + c.b : c.m));
     const mv = btn((d && d.moved ? "→ " : "") + destName(c), d && d.moved ? "moved" : "", () => openMove(row, i), "Move to another destination (m)");
     mv.dataset.role = "move";
@@ -978,7 +1509,9 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
   const isVideo = (u) => /^https?:\/\/((www|m)\.)?(youtube\.com\/(watch|shorts\/|live\/)|youtu\.be\/)/.test(u || "");
   function destOptions(it) {
     const g = groups();
-    const fields = new Set(CTX.fields || []), backlog = new Set(CTX.backlog || []), refs = new Set(["Accounts", "Tools"]);
+    const fields = new Set(CTX.fields || []), backlog = new Set(CTX.backlog || []);
+    const refs = new Set(Object.keys(DATA.referenceFolders || {}).length ?
+      Object.values(DATA.referenceFolders) : ["Accounts", "Tools"]);
     for (const x of g.values()) {
       if (x.r === "learn" || x.r === "practice") fields.add(x.f);
       if (x.r === "backlog") backlog.add(x.t);
@@ -989,9 +1522,9 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
       ["Projects", (CTX.projects || []).map((p) => [{ r: "integrate", t: p.id }, p.id])],
       ["Business", Object.keys(CTX.modules || MODLABEL).map((m) => [{ r: "venture-os", t: m }, MODLABEL[m] || m])
         .concat([[{ r: "intake" }, "Idea intake"]])],
-      ["Knowledge (read)", sortA(fields).map((f) => [{ r: "learn", f, m: (CTX.fields || []).includes(f) ? "depth" : "breadth" }, f])
+      ["Learning: understand", sortA(fields).map((f) => [{ r: "learn", f, m: (CTX.fields || []).includes(f) ? "depth" : "breadth" }, f])
         .concat([[{ r: "learn", ask: "New knowledge field" }, "+ new field…"]])],
-      ["Practise", sortA(fields).map((f) => [{ r: "practice", f }, f])],
+      ["Learning: practise", sortA(fields).map((f) => [{ r: "practice", f }, f])],
       ["Future project", sortA(backlog).map((t) => [{ r: "backlog", t }, t]).concat([[{ r: "backlog", ask: "Working name of the future project" }, "+ new…"]])],
       ["Reference folder", sortA(refs).map((t) => [{ r: "reference", t }, t]).concat([[{ r: "reference", ask: "Bookmark folder name" }, "+ new folder…"]])],
       ["", [[{ r: "keep" }, "Keep open (pinned)"], [{ r: "drop" }, "Drop"]]],
@@ -1001,91 +1534,571 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
   }
   function openMove(row, i) {
     setFocus(i, false);
-    const ctl = row.querySelector(".ctl");
-    const mv = ctl.querySelector('[data-role="move"]');
-    const sel = el("select");
-    const ph = el("option", null, "Move to…"); ph.value = ""; sel.appendChild(ph);
-    const opts = [];
-    for (const [label, list] of destOptions(items[i])) {
-      const parent = label ? el("optgroup") : sel;
-      if (label) { parent.label = label; sel.appendChild(parent); }
-      for (const [v, text] of list) { const o = el("option", null, text); o.value = String(opts.length); opts.push(v); parent.appendChild(o); }
-    }
-    mv.replaceWith(sel);
-    sel.focus();
-    let finished = false;
-    const finish = () => { if (finished) return; finished = true; paintRow(row, i); };
-    sel.addEventListener("change", () => {
-      if (sel.value === "") return;
-      const v = Object.assign({}, opts[Number(sel.value)]);
-      if (v.ask) {
-        const name = (window.prompt(v.ask) || "").trim();
-        if (!name) return finish();
-        if (v.r === "learn") { v.f = name; v.m = (CTX.fields || []).includes(name) ? "depth" : "breadth"; } else v.t = name;
-        delete v.ask;
-      }
-      finished = true;
-      moveTo(i, v);
-    });
-    sel.addEventListener("blur", finish);
-    sel.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); finish(); } });
+    bulkDestinationDialog([i]);
   }
-  function moveTo(i, v) {
-    const it = items[i], s = it.s, note = dec[it.i] && dec[it.i].note;
+  function moveTo(i, v, persist = true) {
+    const it = items[i], s = it.s, note = noteFor(it), related = relatedFor(it);
     const same = s && s.r === v.r && (s.t || "") === (v.t || "") && (s.f || "") === (v.f || "");
     if (same || (v.r === (it.s && it.s.r) && v.r === "drop")) dec[it.i] = { acc: sig(s) };
     else dec[it.i] = Object.assign({ r: v.r }, v.t ? { t: v.t } : {}, v.f ? { f: v.f } : {}, v.m ? { m: v.m } : {}, { acc: 1, moved: 1 });
-    if (note) dec[it.i].note = note;
-    save(); repaint(i); refreshChrome();
+    dec[it.i].note = note;
+    dec[it.i].related_projects = related;
+    dec[it.i].context = it.reconciliation.source_fingerprint;
+    if (persist) { save(); repaint(i); refreshChrome(); }
   }
   function toggleAccept(i) {
     const it = items[i];
     if (!cur(it)) { openMove(document.querySelector(`.row[data-i="${i}"]`), i); return; }
-    if (isApplied(it) && !isAccepted(it)) return;
+    if (matchesFiledDecision(it) && !isAccepted(it)) return;
     const d = dec[it.i] || {};
-    if (isAccepted(it)) { if (d.moved) delete d.acc; else delete dec[it.i]; if (dec[it.i] && !Object.keys(dec[it.i]).length) delete dec[it.i]; }
-    else dec[it.i] = Object.assign(d, { acc: accVal(it) });
+    if (isAccepted(it)) { delete d.acc; if (!Object.keys(d).length) delete dec[it.i]; }
+    else dec[it.i] = Object.assign(d, acceptance(it));
     save(); repaint(i); refreshChrome();
   }
   function acceptMany(idx) {
     for (const i of idx) {
       const it = items[i];
-      if (!cur(it) || isApplied(it)) continue;
-      dec[it.i] = Object.assign(dec[it.i] || {}, { acc: accVal(it) });
+      if (!cur(it) || matchesFiledDecision(it) || starDeferred(it)) continue;
+      dec[it.i] = Object.assign(dec[it.i] || {}, acceptance(it));
     }
     save(); render();
   }
 
-  // ---- export ---------------------------------------------------------------------------
-  function exportDecisions() {
-    const out = [];
-    for (const it of items) {
-      if (!isAccepted(it) || isApplied(it)) continue;
-      const c = cur(it); if (!c) continue;
-      const moved = !!(dec[it.i] && dec[it.i].moved);
-      out.push({
-        id: it.i, kind: it.k === "t" ? "tab" : "bookmark", url: it.u, norm: it.n, title: it.t || "",
-        group: it.g || "", folder: it.f || "", route: c.r, target: c.t || "", field: c.f || "", mode: c.m || "",
-        bridge_to: c.b || "", next_step: moved ? "" : (c.x || ""), why: moved ? "moved by hand" : (c.y || ""),
-        one_liner: c.o || "", note: (dec[it.i] && dec[it.i].note) || "",
-      });
+  function starSortPayload(idx) {
+    const repos = new Map();
+    for (const i of [...new Set(idx)]) {
+      const it = items[i], name = githubRepository(it);
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!repos.has(key)) repos.set(key, { name, url: `https://github.com/${name}`, sources: [] });
+      repos.get(key).sources.push({ id: it.i, kind: it.k === "t" ? "tab" : "bookmark",
+        url: it.u, title: it.t || "", folder: it.f || "", group: it.g || "",
+        decision: decisionValue(it), sources: it.reconciliation.sources,
+        source_fingerprint: it.reconciliation.source_fingerprint });
     }
-    if (!out.length) {
+    return { format: "tab-rescue-star-sort", version: 1, scanId: DATA.scanId,
+      exported: new Date().toISOString(), repositories: [...repos.values()] };
+  }
+  function starSortDownloadDialog(filename) {
+    dialog("Intake download requested - not verified", [
+      el("p", null, "Your browser was asked to download the intake. This is not proof that the file was saved or imported. The pending links remain stored locally and can be re-downloaded even after reloading the page."),
+      el("p", null, "After saving in Downloads, import that exact file with:"),
+      el("code", null, `python3 ~/Dev/projects/star-sort/star_sort.py --intake ~/Downloads/${filename}`),
+      el("p", null, "Keep originals until the star, catalog entry and any exact subpage destination are verified. Intake does not perform those checks."),
+    ]);
+  }
+  async function reexportStarSort() {
+    if (SERVER) {
+      try { const r = await api("POST", "/api/github-retry"); dialog("star-sort", [el("p", null, r.message || "Nothing pending.")]); }
+      catch (e) { dialog("star-sort did not take them", [el("p", null, e.message)]); }
+      return;
+    }
+    const idx = items.map((it, i) => i).filter((i) => starQueued(items[i]));
+    if (!idx.length) return dialog("No pending GitHub links", [
+      el("p", null, "There are no pending links to re-download in this browser's saved review state.")]);
+    starSortDownloadDialog(downloadJson(starSortPayload(idx), "tab-rescue-star-sort.json"));
+  }
+  function returnStarSort(idx) {
+    const pending = idx.filter((i) => starQueued(items[i]) && (dec[items[i].i] || {}).star_sort === "pending");
+    if (!pending.length) return;
+    if (!window.confirm("Return these pending links to their original review destinations? Downloaded or imported intake remains. This does not verify a destination or star/unstar anything.")) return;
+    remember();
+    pending.forEach((i) => { delete dec[items[i].i].star_sort; });
+    save(); render();
+  }
+  function starSortDialog(idx, onSent = null) {
+    idx = [...new Set(idx)].filter((i) => githubRepository(items[i]));
+    if (!idx.length) return dialog("No GitHub repositories selected", [
+      el("p", null, "Select a repository link first. GitHub account, search and settings pages are excluded.")]);
+    const packet = starSortPayload(idx);
+    if (SERVER) return dialog("Send to star-sort", [
+      el("p", null, `${packet.repositories.length} repositories from ${new Set(idx.map((i) => items[i].n || i)).size} links. Exact subpage links, notes, source context and current destinations are retained. Only Reference links leave normal review; project and Learning choices stay intact.`),
+      el("p", null, "tab-rescue saves the packet under out/exports and stages it with star-sort's own intake. Nothing is starred. Cleanup of these links waits until star-sort has them."),
+      btn("Send to star-sort", "primary", async (ev) => {
+        ev.target.disabled = true; ev.target.textContent = "Sending…";
+        let r;
+        try { r = await api("POST", "/api/github", { packet }); }
+        catch (e) { return dialog("star-sort did not take them", [el("p", null, e.message), el("p", "sub", (e.data && e.data.file) ? "The packet is saved: " + e.data.file : "")]); }
+        remember();
+        for (const i of idx) dec[items[i].i] = { ...(dec[items[i].i] || {}), star_sort: "pending" };
+        save();
+        $("dialog").classList.remove("open");
+        if (onSent) { onSent(idx.filter((i) => starDeferred(items[i])), idx.length); refreshChrome(); } else render();
+        dialog("In star-sort", [el("p", null, r.message || "Staged."), el("p", "sub", "Packet: " + r.file)]);
+      }),
+    ]);
+    dialog("Send to star-sort intake", [
+      el("p", null, `${packet.repositories.length} repositories from ${new Set(idx.map((i) => items[i].n || i)).size} links. Exact subpage links, notes, source context and current destinations are retained. Only Reference links leave normal review; project and Learning choices stay intact.`),
+      el("p", null, "This downloads an intake file and marks these links pending verification. It does not star repositories, accept Reference destinations or permit deletion. Back undoes the pending state, not the downloaded file."),
+      btn("Export intake and mark pending", "primary", () => {
+        const filename = downloadJson(packet, "tab-rescue-star-sort.json");
+        remember();
+        for (const i of idx) dec[items[i].i] = { ...(dec[items[i].i] || {}), star_sort: "pending" };
+        const persisted = save();
+        $("dialog").classList.remove("open");
+        if (persisted) {
+          if (onSent) { onSent(idx.filter((i) => starDeferred(items[i])), idx.length); refreshChrome(); } else render();
+          starSortDownloadDialog(filename);
+        }
+      }),
+    ]);
+  }
+  function renderGithub(main) {
+    main.appendChild(el("h2", null, "GitHub / star-sort"));
+    main.appendChild(el("p", "sub", "Repository intake, not a saved destination. Pending links are blocked from cleanup. Project and Learning destinations remain independent."));
+    const idx = items.map((it, i) => i).filter((i) => githubRepository(items[i]));
+    const queued = idx.filter((i) => starQueued(items[i]));
+    main.appendChild(el("p", "sub", `${new Set(idx.map((i) => githubRepository(items[i]).toLowerCase())).size} repositories across ${idx.length} links; ${queued.length} links pending verification.`));
+    const filter = el("input"); filter.type = "search"; filter.placeholder = "Filter repositories by title or URL";
+    filter.setAttribute("aria-label", "Filter GitHub repositories");
+    const selected = new Set(), list = el("div", "list"), tools = el("div", "selection-bar");
+    const send = btn("Send selected to star-sort (0)", "", () => starSortDialog([...selected]));
+    send.disabled = true;
+    const paint = () => { send.textContent = `Send selected to star-sort (${selected.size})`; send.disabled = !selected.size; };
+    const visible = () => idx.filter((i) => hay[i].includes(filter.value.trim().toLowerCase()));
+    tools.appendChild(btn("Select shown", "", () => { visible().forEach((i) => selected.add(i)); fill(); }));
+    tools.appendChild(btn("Clear selection", "", () => { selected.clear(); fill(); }));
+    tools.appendChild(send);
+    if (queued.length) {
+      tools.appendChild(btn(`Re-export pending (${queued.length})`, "", () =>
+        reexportStarSort()));
+      tools.appendChild(btn("Return selected to review", "", () => returnStarSort([...selected])));
+    }
+    main.appendChild(filter); main.appendChild(tools); main.appendChild(list);
+    function fill() {
+      list.textContent = ""; rowsShown = visible();
+      for (const i of rowsShown) {
+        const it = items[i], row = el("div", "row"), check = el("input");
+        check.type = "checkbox"; check.checked = selected.has(i);
+        check.setAttribute("aria-label", `Select ${it.t || it.u}`);
+        check.addEventListener("change", () => { check.checked ? selected.add(i) : selected.delete(i); paint(); });
+        row.appendChild(check);
+        const body = el("div"), link = el("a", null, it.t || it.u);
+        link.href = it.u; link.target = "_blank"; link.rel = "noreferrer noopener";
+        body.appendChild(link);
+        body.appendChild(el("p", "sub", `${githubRepository(it)} - ${destName(cur(it))} - ${starArrived(it) ? "In star-sort" : starQueued(it) ? "Not in star-sort yet; keep original" : "Not sent to star-sort"}`));
+        body.appendChild(el("p", "sub", it.u));
+        if (noteFor(it)) body.appendChild(el("p", null, noteFor(it)));
+        row.appendChild(body); list.appendChild(row);
+      }
+      paint();
+    }
+    filter.addEventListener("input", fill); fill();
+  }
+
+  // ---- finishing the run (served mode) ----------------------------------------------------------
+  function primaryAction() {
+    $("more").open = false;
+    if (!SERVER) return exportDecisions();
+    if (stats().ready) return finish();
+    setMode("guide");
+  }
+  const countsText = (c) => Object.entries(c || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${fmt(n)} ${k}`).join(" · ");
+  async function finish() {
+    await settled();
+    const payload = decisionsPayload();
+    if (!payload.decisions.length) return dialog("Nothing to write", [el("p", null, "Accept some destinations first. Links already applied are not written again.")]);
+    dialog("Preparing…", [el("p", null, "Checking where each decision goes. Nothing is written yet.")]);
+    let plan;
+    try { plan = await api("POST", "/api/apply", { decisions: payload, dry: true }); }
+    catch (e) { return dialog("These decisions cannot be written", [el("p", null, e.message)]); }
+    const list = el("ul");
+    for (const [label, n] of Object.entries(plan.counts).sort((a, b) => b[1] - a[1])) list.appendChild(el("li", null, `${fmt(n)} → ${label}`));
+    const go = btn(`Write ${fmt(payload.decisions.length)} and check`, "primary", async () => {
+      go.disabled = true; go.textContent = "Writing…";
+      try {
+        const r = await api("POST", "/api/apply", { decisions: payload, dry: false });
+        dialog("Written and checked", [
+          el("p", null, `${fmt(r.decisions)} decisions written. A snapshot was taken first: ${r.snapshot}`),
+          el("p", null, `The exact decisions are kept in ${r.export}.`),
+          el("p", null, "Destinations: " + countsText(r.verification)),
+          btn("Continue", "primary", () => location.reload())]);
+      } catch (e) { dialog("Nothing was written", [el("p", null, e.message), ...(e.data && e.data.log || []).map((l) => el("p", "sub", l))]); }
+    });
+    dialog(`Write ${fmt(payload.decisions.length)} decisions?`, [
+      el("p", null, "First a snapshot of tab-rescue's records and your Firefox bookmarks is taken. Then each link is written to its destination and checked."),
+      list, go]);
+  }
+  async function refreshStatus() {
+    if (!SERVER) return null;
+    try { runStatus = await api("GET", "/api/status"); } catch (e) { runStatus = null; }
+    renderRunSteps();
+    return runStatus;
+  }
+  function renderRunSteps() {
+    const bar = $("runsteps"); if (!bar) return;
+    bar.classList.toggle("on", !!(SERVER && runStatus));
+    if (!runStatus) return;
+    bar.textContent = "";
+    const local = progressStats();
+    for (const st of runStatus.steps) {
+      if (st.id === "scan" || st.id === "reconcile") continue;
+      let state = st.state, label = st.label;
+      if (st.id === "review") { state = local.open ? "now" : "done"; label = local.open ? `Review · ${fmt(local.open)} left` : "Review complete"; }
+      if (st.id === "apply") { state = local.ready ? (local.open ? "todo" : "now") : (local.open ? "todo" : "done"); if (local.ready) label = `Apply · ${fmt(local.ready)} ready`; }
+      const c = el("span", "rs " + state, label); c.title = st.detail;
+      bar.appendChild(c);
+    }
+    bar.appendChild(el("span", "rs " + (runStatus.run_complete && !local.open && !local.ready ? "done" : "todo"),
+      runStatus.run_complete && !local.open && !local.ready ? "Run complete" : "Run not complete"));
+  }
+  const homePath = (p) => String(p || "");
+  function copyRow(text) {
+    const row = el("div", "path"); row.appendChild(el("code", null, text));
+    row.appendChild(btn("Copy", "", (ev) => { try { navigator.clipboard.writeText(text); ev.target.textContent = "Copied"; } catch (e) { /* no clipboard */ } }));
+    return row;
+  }
+  const checklistSkipped = new Set();     // checklist questions skipped in this visit
+  async function renderChecklist(box) {
+    box.classList.add("checklist");
+    box.appendChild(el("p", "lead", "Review complete. Checking the rest of the run…"));
+    const st = await refreshStatus();
+    box.textContent = "";
+    const local = stats();
+    const tag = (text) => { const t = el("div", "tag", text); box.appendChild(t); return t; };
+    const answer = () => { const a = el("div", "answer"); box.appendChild(a); return a; };
+    const skip = (key, a) => a.appendChild(btn("Skip for now", "", () => { checklistSkipped.add(key); render(); }));
+    const verifyBtn = (label, cls = "primary") => btn(label, cls, async (ev) => {
+      ev.target.disabled = true; ev.target.textContent = "Checking…";
+      try { await api("POST", "/api/verify"); } catch (e) { dialog("Check failed", [el("p", null, e.message)]); }
+      render();
+    });
+    if (!st) { box.appendChild(el("h2", null, "The run status is unavailable")); box.appendChild(el("p", "lead", "Is `tab-rescue review` still running? Reload to try again.")); return; }
+    const open = st.steps.filter((x) => x.blocking && !x.done && !["review", "apply"].includes(x.id));
+    const left = open.filter((x) => !checklistSkipped.has(x.id));
+    const n = open.length + (local.ready ? 1 : 0);
+    tag(`Review complete · ${n ? n + (n > 1 ? " steps" : " step") : "nothing"} left in this run`);
+    if (local.ready) {
+      box.appendChild(el("h2", null, `Write ${fmt(local.ready)} decisions to their destinations?`));
+      box.appendChild(el("p", "lead", "A snapshot is taken first; afterwards every link is checked at its destination. Nothing in the browser is changed."));
+      answer().appendChild(btn(`Write ${fmt(local.ready)} and check`, "primary", finish));
+      return;
+    }
+    const missingGroups = () => {
+      const v = st.steps.find((x) => x.id === "verify"), g = new Map();
+      for (const m of ((v && v.action) || {}).missing || []) {
+        const k = m.route === "learn" || m.route === "practice" ? "your Learning records" : m.file || `${m.route} ${m.target}`;
+        if (!g.has(k)) g.set(k, []);
+        g.get(k).push(m);
+      }
+      return [...g.entries()].filter(([k]) => !checklistSkipped.has("missing|" + k));
+    };
+    const step = left[0];
+    if (!step && open.length) {
+      box.appendChild(el("h2", null, `You skipped ${open.length} step${open.length > 1 ? "s" : ""}: the run is not complete`));
+      box.appendChild(el("p", "lead", open.map((x) => `${x.label}: ${x.detail}`).join(" · ")));
+      const a = answer();
+      a.appendChild(btn("Go back to them", "primary", () => { checklistSkipped.clear(); render(); }));
+      return;
+    }
+    if (!step) {
+      const done = el("div", "done-banner");
+      done.appendChild(el("h2", null, "Run complete ✓"));
+      done.appendChild(el("p", null, "Everything you decided is written, checked at its destination, imported and handed off."));
+      box.appendChild(done);
+      const c = st.cleanup || { eligible: 0, total: 0 };
+      box.appendChild(el("p", "lead", `${fmt(c.eligible)} of ${fmt(c.total)} source rows can now be removed from the browser: their destination is verified, or you chose to drop them. tab-rescue never removes anything itself.`));
+      const a = answer();
+      a.appendChild(btn("Show what's safe to remove", "primary", () => { setMode("overview"); setView("close"); }));
+      if (checklistSkipped.size) a.appendChild(btn("Go back to skipped steps", "", () => { checklistSkipped.clear(); render(); }));
+      return;
+    }
+    if (step.id === "route") {
+      box.appendChild(el("h2", null, "Some links have no suggestion yet"));
+      box.appendChild(el("p", "lead", step.detail + ". Route them, then reload this page."));
+      if (step.action && step.action.cmd) box.appendChild(copyRow(step.action.cmd));
+      skip("route", answer()); return;
+    }
+    if (step.id === "verify") {
+      const groups = missingGroups();
+      if (!groups.length && step.action && (step.action.missing || []).length) { checklistSkipped.add("verify"); return render(); }
+      if (!groups.length) {
+        box.appendChild(el("h2", null, "Check that everything arrived?"));
+        box.appendChild(el("p", "lead", "Reads the project inboxes, learning records, idea queue, Firefox bookmarks and star-sort. Nothing is changed."));
+        const a = answer(); a.appendChild(verifyBtn("Check now")); skip("verify", a); return;
+      }
+      const [where, rows] = groups[0];
+      box.appendChild(el("h2", null, `${fmt(rows.length)} link${rows.length > 1 ? "s are" : " is"} no longer in ${where.startsWith("your ") ? where : where.split("/").slice(-2).join("/")}`));
+      box.appendChild(el("p", "lead", `tab-rescue wrote ${rows.length > 1 ? "them" : "it"} to ${where} earlier, but ${rows.length > 1 ? "they are" : "it is"} not there now. Usually a finished task you removed. Untick any you want handled differently.`));
+      const ticked = new Set(rows.map((m) => m.key)), list = el("div", "qlist plain");
+      for (const m of rows) {
+        const row = el("div", "prow"), cb = el("input"); cb.type = "checkbox"; cb.checked = true;
+        cb.setAttribute("aria-label", "Include " + m.url);
+        cb.addEventListener("change", () => { cb.checked ? ticked.add(m.key) : ticked.delete(m.key); });
+        const a = el("a", null, m.title || m.url); a.href = m.url; a.target = "_blank"; a.rel = "noreferrer noopener"; a.title = m.url;
+        row.appendChild(cb); row.appendChild(a); row.appendChild(el("span", "dest", `${m.route} ${m.target || ""}`));
+        row.appendChild(el("span", "why", m.date ? `written ${m.date}` : ""));
+        list.appendChild(row);
+      }
+      box.appendChild(list);
+      const act = (action, label, cls) => btn(label, cls, async (ev) => {
+        if (!ticked.size) return;
+        ev.target.disabled = true;
+        try { await api("POST", "/api/missing", { keys: [...ticked], action }); } catch (e) { dialog("That did not work", [el("p", null, e.message)]); }
+        render();
+      });
+      const a = answer();
+      a.appendChild(act("handled", "Yes, I dealt with them", "primary"));
+      a.appendChild(act("rewrite", "Write them back", ""));
+      a.appendChild(btn("Skip for now", "", () => { checklistSkipped.add("missing|" + where); render(); }));
+      return;
+    }
+    if (step.id === "bookmarks") {
+      const act = step.action || {};
+      if (!act.mode) {
+        box.appendChild(el("h2", null, "Check the bookmarks in Firefox?")); box.appendChild(el("p", "lead", step.detail));
+        const a = answer(); a.appendChild(verifyBtn("Check now")); skip("bookmarks", a); return;
+      }
+      if (act.mode === "by-hand") {
+        box.appendChild(el("h2", null, `Add ${fmt(act.missing.length)} bookmark${act.missing.length > 1 ? "s" : ""} by hand`));
+        box.appendChild(el("p", "lead", "The rest of your Reference shelves are already in Firefox. Importing a file for these few would create an extra folder, so drag or add these into the shelf shown."));
+        const list = el("div", "qlist plain");
+        for (const m of act.missing) {
+          const row = el("div", "prow"); row.appendChild(el("span"));
+          const a = el("a", null, m.title || m.url); a.href = m.url; a.target = "_blank"; a.rel = "noreferrer noopener";
+          row.appendChild(a); row.appendChild(el("span", "dest", m.shelf)); row.appendChild(el("span", "why", m.url));
+          list.appendChild(row);
+        }
+        box.appendChild(list);
+      } else if (act.mode === "replace" || act.mode === "delta") {
+        box.appendChild(el("h2", null, act.mode === "replace" ? "Import your Reference bookmarks into Firefox" : `Import the ${fmt(act.missing.length)} missing Reference bookmarks`));
+        box.appendChild(el("p", "lead", step.detail));
+        const ol = el("ol");
+        ol.appendChild(el("li", null, "In Firefox press Ctrl+Shift+O to open the Library."));
+        ol.appendChild(el("li", null, "Choose Import and Backup → Import Bookmarks from HTML…"));
+        ol.appendChild(el("li", null, "Pick this file:"));
+        box.appendChild(ol); box.appendChild(copyRow(homePath(act.file)));
+        if (act.mode === "delta") box.appendChild(el("p", "lead", "Firefox puts it in a new “tab-rescue reference” folder. Drag its shelves into your existing ones, then delete the empty new folder."));
+      } else {
+        box.appendChild(el("h2", null, "Firefox bookmarks could not be read")); box.appendChild(el("p", "lead", step.detail));
+      }
+      const a = answer(); a.appendChild(verifyBtn("I've done it: check again")); skip("bookmarks", a); return;
+    }
+    if (step.id === "github") {
+      box.appendChild(el("h2", null, "GitHub links are not in star-sort yet"));
+      box.appendChild(el("p", "lead", step.detail + ". Staging them only adds them to star-sort's intake; it never stars anything."));
+      const a = answer();
+      a.appendChild(btn("Stage them in star-sort", "primary", async (ev) => {
+        ev.target.disabled = true;
+        try { const r = await api("POST", "/api/github-retry"); dialog("star-sort", [el("p", null, r.message || "Done")]); } catch (e) { dialog("star-sort did not take them", [el("p", null, e.message)]); }
+        render();
+      }));
+      skip("github", a); return;
+    }
+    box.appendChild(el("h2", null, step.label)); box.appendChild(el("p", "lead", step.detail));
+    if (step.action && step.action.cmd) box.appendChild(copyRow(step.action.cmd));
+    skip(step.id, answer());
+  }
+
+  // ---- setup questions: agree on the shelves and spot-check suggestions before bulk review -------------
+  function hashOf(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  let spotIds = null;
+  function copiesOf(i) { const { n, k } = items[i]; return items.map((it, j) => [it, j]).filter(([it]) => it.n === n && it.k === k && !it.ap).map(([, j]) => j); }
+  function spotSample() {
+    const seen = new Set(), pool = [];
+    for (const it of items) {
+      const c = cur(it);
+      if (!c || !it.s || !it.s.model || c !== it.s || isNoise(it) || done(it) || starDeferred(it) || seen.has(it.n)) continue;
+      seen.add(it.n); pool.push(it);
+    }
+    pool.sort((a, b) => hashOf(DATA.scanId + a.i) - hashOf(DATA.scanId + b.i));
+    return { size: pool.length, sample: pool.slice(0, 10) };
+  }
+  function setupQuestion(box) {
+    const setup = meta.setup || {};
+    const answer = (k, v) => { remember(); meta = { ...meta, setup: { ...(meta.setup || {}), [k]: v } }; save(); render(); };
+    const shelves = [...groups().values()].filter((g) => g.r === "reference");
+    const refLeft = shelves.reduce((n, g) => n + pending(g.idx).length, 0);
+    if (!setup.shelves && refLeft >= 20) {      // worth agreeing on only before a real batch of Reference links
+      box.appendChild(el("div", "tag", "Before you start · 1 of 2"));
+      box.appendChild(el("h2", null, `File Reference links into these ${shelves.length} shelves?`));
+      box.appendChild(el("p", "lead", "Agreeing on the layout first means nothing has to be re-sorted later. A shelf collects related old folders; you can still move any single link."));
+      const wrap = el("div", "shelves");
+      for (const g of shelves.sort((a, b) => b.idx.length - a.idx.length)) {
+        const sh = el("div", "shelf"); sh.appendChild(el("b", null, g.name)); sh.appendChild(el("span", null, `${fmt(g.idx.length)} links`)); wrap.appendChild(sh);
+      }
+      box.appendChild(wrap);
+      const a = el("div", "answer"); box.appendChild(a);
+      a.appendChild(btn("Yes, use these shelves", "primary", () => answer("shelves", "ok")));
+      a.appendChild(btn("I want different shelves", "", () => dialog("Changing the shelves", [
+        el("p", null, "Shelves come from [reference_folders] in tab-rescue.toml: each line maps an old folder name to a shelf. Edit it and reload this page; no model call is needed and nothing you decided is lost."),
+        btn("Continue with these for now", "", () => { $("dialog").classList.remove("open"); answer("shelves", "later"); })])));
+      return true;
+    }
+    const spot = spotSample();
+    if (!setup.spot && (spotIds || spot.size >= 20)) {
+      // Freeze the sample for this page: fixing a row accepts it, which must not reshuffle the list.
+      spotIds = spotIds || spot.sample.map((it) => it.i);
+      const byId = new Map(items.map((it, i) => [it.i, i]));
+      box.appendChild(el("div", "tag", "Before you start · 2 of 2"));
+      box.appendChild(el("h2", null, `Spot-check: do these ${spot.sample.length} suggestions look right?`));
+      box.appendChild(el("p", "lead", `A random sample of the ${fmt(spot.size)} AI suggestions you are about to review. One or two wrong? Press Change on that row and pick the right place. Many wrong for the same reason? Give the AI a rule instead, so the rest are re-suggested.`));
+      const list = el("div", "qlist plain");
+      let fixed = 0;
+      for (const id of spotIds) {
+        const i = byId.get(id); if (i === undefined) continue;
+        const it = items[i], c = cur(it) || {}, row = el("div", "prow");
+        const moved = !!(dec[it.i] && dec[it.i].moved);
+        if (moved) fixed++;
+        row.appendChild(el("span", null, moved ? "✓" : ""));
+        const a = el("a", null, it.t || it.u); a.href = it.u; a.target = "_blank"; a.rel = "noreferrer noopener";
+        row.appendChild(a);
+        const dest = el("span", "dest", destName(c) + " ");
+        dest.appendChild(btn(moved ? "Changed" : "Change", "", () => bulkDestinationDialog(copiesOf(i), () => render()),
+          "Wrong place? Pick the right one; this accepts it"));
+        row.appendChild(dest); row.appendChild(el("span", "why", c.x || c.y || ""));
+        list.appendChild(row);
+      }
+      box.appendChild(list);
+      const a = el("div", "answer"); box.appendChild(a);
+      a.appendChild(btn(fixed ? `The rest look right (${fixed} fixed)` : "They look right", "primary", () => answer("spot", "ok")));
+      a.appendChild(btn("Many are wrong: give the AI a rule", "", () => { answer("spot", "improve"); feedbackDialog(); }));
+      return true;
+    }
+    return false;
+  }
+
+  // ---- export ---------------------------------------------------------------------------
+  function feedbackPayload(instruction) {
+    const keyOf = (it) => `${it.k === "t" ? "tab" : "bookmark"}|${it.n}`;
+    const protectedItems = items.filter((it) => Object.hasOwn(dec, it.i) || it.ap || isNoise(it) ||
+      (cur(it) || {}).r === "keep" || (it.sourceWarnings || []).length);
+    const blocked = new Set(protectedItems.map(keyOf)), seen = new Set();
+    const candidates = items.filter((it) => {
+      const key = keyOf(it);
+      if (blocked.has(key) || seen.has(key)) return false;
+      seen.add(key); return true;
+    }).map((it) => ({ id: it.i, source_fingerprint: it.reconciliation.source_fingerprint, proposal: it.s || null }));
+    const examples = items.filter((it) => {
+      const d = dec[it.i]; return d && (d.moved || d.note || Object.hasOwn(d, "related_projects"));
+    }).map((it) => ({
+      id: it.i, action: dec[it.i].action || `item:${it.i}`,
+      before: Object.hasOwn(dec[it.i], "base") ? dec[it.i].base : it.s || null,
+      after: decisionValue(it),
+    }));
+    return { format: "tab-rescue-feedback", version: 1, scanId: DATA.scanId,
+      exported: new Date().toISOString(), instruction: instruction.trim(),
+      protected: protectedItems.map((it) => it.i), candidates, examples };
+  }
+  function downloadJson(value, filename) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    filename = filename.replace(/\.json$/, `-${stamp}-${crypto.randomUUID()}.json`);
+    const blob = new Blob([JSON.stringify(value, null, 1)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return filename;
+  }
+  function exportProgress() {
+    downloadJson({ format: "tab-rescue-progress", version: 1, scanId: DATA.scanId,
+      exported: new Date().toISOString(), state: dec, skipped: [...skipped],
+      sources: Object.fromEntries(items.filter((it) => Object.hasOwn(dec, it.i))
+        .map((it) => [it.i, it.reconciliation.source_fingerprint])),
+    }, "tab-rescue-progress.json");
+  }
+  function restoreProgress(value) {
+    const object = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+    const list = (v) => Array.isArray(v) && v.every((s) => typeof s === "string");
+    const proposal = (v) => object(v) && Object.entries(v).every(([k, x]) =>
+      k === "related_projects" ? list(x) : typeof x === "string" || typeof x === "number");
+    if (!object(value) || value.format !== "tab-rescue-progress" || value.version !== 1 ||
+        value.scanId !== DATA.scanId || !object(value.state) || !object(value.sources) ||
+        !list(value.skipped)) throw new Error("Not a progress backup for this scan.");
+    const byId = new Map(items.map((it) => [it.i, it]));
+    for (const [id, d] of Object.entries(value.state)) {
+      const it = byId.get(id);
+      if (!it || value.sources[id] !== it.reconciliation.source_fingerprint ||
+          !object(d) || !Object.entries(d).every(([k, x]) =>
+            k === "base" ? x === null || proposal(x) :
+            k === "related_projects" ? list(x) :
+            ["acc", "moved", "ask"].includes(k) ? typeof x === "string" || x === 1 :
+            k === "star_sort" ? x === "pending" :
+            ["r", "t", "f", "m", "b", "note", "context", "action"].includes(k) && typeof x === "string"))
+        throw new Error("The backup contains invalid edits or changed source context.");
+    }
+    if (!window.confirm("Replace this page's review edits with this backup? Back up current progress first if needed.")) return;
+    remember();
+    dec = value.state;
+    skipped.clear(); value.skipped.forEach((key) => skipped.add(key));
+    const saved = save(); render();
+    if (saved) dialog("Progress restored", [el("p", null, "Your review edits are saved in this browser. Nothing has been applied. Back undoes this restore while the page remains open.")]);
+  }
+  function progressDialog() {
+    const file = el("input"); file.type = "file"; file.accept = ".json,application/json";
+    file.setAttribute("aria-label", "Restore progress backup");
+    file.addEventListener("change", async () => {
+      if (!file.files.length) return;
+      try { restoreProgress(JSON.parse(await file.files[0].text())); }
+      catch (e) { dialog("Progress restore failed", [el("p", null, e.message)]); }
+    });
+    dialog(SERVER ? "Saving and backups" : "Back up or restore review progress", [
+      el("p", null, SERVER
+        ? "Every answer is saved to out/state.sqlite as you go (the status in the header says when). Before each scan, apply and star-sort handoff, tab-rescue copies its records, this review and your Firefox bookmarks into out/snapshots/. Back works after a reload too. You do not need to do anything; the download below is an extra copy."
+        : "A full backup includes accepted decisions, unaccepted edits, notes and skipped questions. It is not an apply file. Undo history lasts only while this page stays open."),
+      btn("Download full progress backup", "primary", exportProgress),
+      el("p", null, "Restore a backup from this same scan and unchanged sources:"), file,
+    ]);
+  }
+  function feedbackDialog() {
+    const note = el("textarea", "feedback-note"); note.rows = 3; note.maxLength = 4000;
+    note.placeholder = "For example: music history belongs in Music Theory; general marketing belongs in M3 unless it serves a specific project.";
+    note.setAttribute("aria-label", "A filing rule for the remaining suggestions");
+    const payload = feedbackPayload("");
+    const send = btn(SERVER ? "Re-suggest with this rule" : "Export routing feedback", "primary", async () => {
+      if (SERVER) {
+        try {
+          const r = await api("POST", "/api/feedback", { feedback: feedbackPayload(note.value) });
+          if (!r.request) return dialog("Rule saved - nothing to re-suggest", [
+            el("p", null, "No untouched links are left for the AI to reconsider. Change single links with Change / note on their row.")]);
+          return dialog("Rule saved - nothing applied", [
+            el("p", null, `${fmt(r.count)} untouched links are ready to be re-suggested with your rule. One step for you: in your Claude Code chat, say:`),
+            copyRow("Route the waiting tab-rescue request"),
+            el("p", null, "Claude writes the new suggestions and imports them. Keep reviewing meanwhile: everything you have touched keeps your choice. Reload this page when Claude says it is done.")]);
+        } catch (e) { return dialog("Feedback was not saved", [el("p", null, e.message)]); }
+      }
+      const filename = downloadJson(feedbackPayload(note.value), "tab-rescue-feedback.json");
+      dialog("Feedback exported - nothing applied", [
+        el("p", null, `Save ${filename} and share it with the assistant. It contains your corrections and identifies untouched links that may be reconsidered. It is not an apply file.`),
+        el("p", null, "Continue reviewing if you wish. Edits made on this updated page keep their original proposal when revised suggestions arrive. Do not Reset or clear browser storage."),
+      ]);
+    });
+    dialog("Give the AI a rule for the remaining suggestions", [
+      el("p", null, `Use this when many suggestions are wrong for the same reason. The AI re-suggests the ${fmt(payload.candidates.length)} links you have not touched yet; everything you reviewed, changed or applied keeps your choice.`),
+      el("p", null, "Only one link wrong? Close this and press Change / note on its row instead: that fixes it straight away."),
+      note, send,
+    ]);
+    note.focus();
+  }
+  function exportDecisions() {
+    const payload = decisionsPayload();
+    if (!payload.decisions.length) {
       dialog("Nothing to export", [el("p", null, "Accept some destinations first. Items already applied are not exported again.")]);
       return;
     }
-    const blob = new Blob([JSON.stringify({ scanId: DATA.scanId, exported: new Date().toISOString(), decisions: out }, null, 1)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "tab-rescue-decisions.json";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    const cmd = DATA.cmd || "python3 -m tab_rescue apply";
+    const out = payload.decisions;
+    const filename = downloadJson(payload, "tab-rescue-decisions.json");
+    const cmd = (DATA.cmd || "python3 -m tab_rescue apply") + " ~/Downloads/" + filename;
     const row = el("div", "cmd"); row.appendChild(el("code", null, cmd));
     row.appendChild(btn("Copy", "", (ev) => { try { navigator.clipboard.writeText(cmd); ev.target.textContent = "Copied"; } catch (e) { /* no clipboard */ } }));
     dialog(`Exported ${out.length} decisions`, [
-      el("p", null, "Saved tab-rescue-decisions.json to your downloads. In a terminal (any folder), run:"), row,
-      el("p", null, "It picks up the newest decisions file, writes each tab to its destination and prints which tab groups are safe to close. Reload this page afterwards: saved tabs show up in step 4."),
+      el("p", null, `Save ${filename} to your downloads. In a terminal (any folder), run:`), row,
+      el("p", null, "It takes a snapshot, writes each link to its destination, checks that it arrived and prints the next step. Reload this page afterwards."),
     ]);
+  }
+  function decisionsPayload() {
+    const out = [];
+    for (const it of items) {
+      if (!isAccepted(it) || matchesFiledDecision(it)) continue;
+      const c = cur(it); if (!c) continue;
+      out.push({
+        id: it.i, kind: it.k === "t" ? "tab" : "bookmark", url: it.u, norm: it.n, title: it.t || "",
+        group: it.g || "", folder: it.f || "", ...decisionValue(it),
+        why: dec[it.i] && dec[it.i].moved ? "moved by hand" : (c.y || ""),
+        sources: it.reconciliation.sources, source_fingerprint: it.reconciliation.source_fingerprint,
+      });
+    }
+    return { scanId: DATA.scanId, exported: new Date().toISOString(), decisions: out };
   }
   function dialog(title, nodes) {
     $("dlg-title").textContent = title;
@@ -1095,7 +2108,10 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
   }
   $("dlg-close").addEventListener("click", () => $("dialog").classList.remove("open"));
   $("dialog").addEventListener("click", (ev) => { if (ev.target === $("dialog")) $("dialog").classList.remove("open"); });
-  $("b-export").addEventListener("click", exportDecisions);
+  $("b-export").addEventListener("click", primaryAction);
+  $("b-github").addEventListener("click", () => { view = "github"; filterText = ""; focusIdx = -1; setMode("overview"); });
+  $("b-feedback").addEventListener("click", feedbackDialog);
+  $("b-backup").addEventListener("click", progressDialog);
   $("b-back").addEventListener("click", back);
   $("b-mode").addEventListener("click", () => setMode(mode === "guide" ? "overview" : "guide"));
   $("b-reset").addEventListener("click", () => {
@@ -1150,7 +2166,30 @@ const DATA = /*__TAB_RESCUE_DATA__*/null;
     }
   });
 
-  render();
+  async function boot() {
+    if (SERVER) {
+      showSave("", "Loading…");
+      try {
+        const st = await api("GET", "/api/state");
+        dec = st.state || {}; meta = st.meta || {}; rev = st.revision; undoCount = st.undo;
+        (st.skipped || []).forEach((k) => skipped.add(k));
+        showSave("ok", st.updated ? "Saved " + clock(st.updated) : "Saving to disk");
+      } catch (e) {
+        showSave("err", "Not connected");
+        dialog("Cannot reach tab-rescue", [el("p", null, "Start it with bin/tab-rescue review and open the address it prints. Nothing was changed.")]);
+        return;
+      }
+      queueSave();          // fills in the page's progress counts for `tab-rescue next`
+      render();
+      refreshStatus();
+      return;
+    }
+    showSave("local", "Saved in this browser only");
+    if (Object.values(dec).some((d) => !Object.hasOwn(d, "base"))) save();
+    render();
+  }
+  document.addEventListener("click", (ev) => { const m = $("more"); if (m.open && !m.contains(ev.target)) m.open = false; });
+  boot();
 })();
 </script>
 </body>

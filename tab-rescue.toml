@@ -7,6 +7,100 @@ batch = 50                    # items per model call; batches run in order so na
 # Titles on these hosts (regex on the host) are never sent to the model.
 private_hosts = ['^mail\.', '^outlook\.', '^webmail\.', 'bank', '^(.+\.)?paypal\.', '^(.+\.)?revolut\.',
                  '^(.+\.)?wise\.com$', '^(.+\.)?stripe\.com$']
+star_sort = "~/Dev/projects/star-sort"   # GitHub repositories are staged in its data/intake.json
+firefox_profile = ""          # profile whose bookmarks `verify` checks; empty = the scanned Firefox profile
+
+# Filing preferences confirmed in earlier runs (docs/run-retrospective-2026-11-18.md). Every routing
+# request starts with them. They guide proposals; nothing is approved automatically.
+preferences = [
+  "Music Theory may include music history, artists and listening context.",
+  "General marketing supports Venture OS M3 unless it belongs to a specific project.",
+  "Relevant PR-review tools may belong to pr-goblin, with forge as secondary relevance; a generic future-project bucket is not always appropriate.",
+  "SwingSociety promotion resources belong to the swing-society-web project.",
+  "Persistent workspace tabs, including the stack workspace, are kept open, not disposable, even when they are service consoles.",
+  "Personal, hobby, career and historical research are legitimate references; not every saved link needs to become productive work.",
+  "The Career collection supports a biweekly job-search routine.",
+  "GitHub repositories go to star-sort rather than general tools; a specific issue, file or guide may also have a project or Learning home.",
+]
+
+# Tab groups (names) and hosts (regex) you keep open as a workspace: proposed as "keep" like pinned
+# tabs, never sent to the model and never counted as removable.
+[keep_open]
+groups = ["stack"]
+hosts = []
+
+# Broad reference shelves. A matching path includes its descendants; the most specific match wins.
+# This changes review grouping and bookmark output, not stored decisions or acceptance signatures.
+[reference_folders]
+Accounts = "Accounts & Admin"
+Admin = "Accounts & Admin"
+Domains = "Accounts & Admin"
+Hosting = "Accounts & Admin"
+Stack = "Accounts & Admin"
+Finance = "Accounts & Admin"
+Business = "Accounts & Admin"
+Tools = "Tools & Resources"
+Privacy = "Tools & Resources"
+# "Unsorted" is deliberately not mapped: links the AI could not judge are asked about on their own.
+Reference = "Tools & Resources"
+Design = "Design & Creativity"
+Arts = "Design & Creativity"
+Books = "Books"
+"Books / Wishlist" = "Books / Wishlist"
+Reading = "Reading & Research"
+Research = "Reading & Research"
+Science = "Reading & Research"
+History = "Reading & Research"
+Culture = "Reading & Research"
+Civic = "Reading & Research"
+News = "Reading & Research"
+Learning = "Reading & Research"
+Podcasts = "Reading & Research"
+Humor = "Reading & Research"
+Philosophy = "Reading & Research"
+Reflection = "Reading & Research"
+Language = "Reading & Research"
+Security = "Reading & Research"
+Technology = "Tools & Resources"
+"Technology / Shopping" = "Shopping & Gifts"
+Music = "Music & Dance"
+Dance = "Music & Dance"
+Health = "Health & Movement"
+Fitness = "Health & Movement"
+Movement = "Health & Movement"
+Home = "Home & Garden"
+Botany = "Home & Garden"
+Pets = "Home & Garden"
+Food = "Food & Brewing"
+Cooking = "Food & Brewing"
+Kitchen = "Food & Brewing"
+Homebrewing = "Food & Brewing"
+Outdoors = "Outdoors & Travel"
+Travel = "Outdoors & Travel"
+Cycling = "Outdoors & Travel"
+Sport = "Health & Movement"
+Time = "Outdoors & Travel"
+Sustainability = "Home & Garden"
+Personal = "Shopping & Gifts"
+"Personal / Car" = "Car"
+"Personal / Car Research" = "Car"
+"Personal / Car Technical" = "Car"
+"Personal / Car Tools" = "Car"
+"Personal / Car Services" = "Car"
+"Personal / Car Shopping" = "Car"
+"Personal / Bookings" = "Accounts & Admin"
+"Personal / Planning" = "Tools & Resources"
+Shopping = "Shopping & Gifts"
+Career = "Career"
+Watchlist = "Watch & Play"
+"Watch Later" = "Watch & Play"
+Games = "Watch & Play"
+Events = "Music & Dance"
+"Film Locations" = "Design & Creativity"
+Marketing = "Tools & Resources"
+Sales = "Tools & Resources"
+Web3 = "Reading & Research"
+Projects = "Tools & Resources"
 
 # Services you build with. Their consoles, settings and plan pages are not bookmarked one by one:
 # the reference folder "Stack" gets one link per service (`console`) and those pages are proposed as

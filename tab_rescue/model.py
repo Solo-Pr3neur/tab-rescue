@@ -25,6 +25,7 @@ class Item:
     hidden: bool = False
     added_ms: int | None = None        # bookmark creation time (ms since Unix epoch)
     last_accessed_ms: int | None = None  # tab last access (ms since Unix epoch)
+    profile_path: str = ""          # local provenance; never included in model prompts
     # ---- filled by analysis ----
     id: str = ""
     norm_url: str = ""
@@ -63,7 +64,7 @@ def assign_ids(items: list[Item]) -> None:
     """Give every item a stable short id (same input -> same ids)."""
     seen: dict[str, int] = {}
     for it in items:
-        base = "|".join((it.kind, it.browser, it.profile, str(it.window), it.url))
+        base = "|".join((it.kind, it.browser, it.profile_path or it.profile, str(it.window), it.url))
         n = seen.get(base, 0)
         seen[base] = n + 1
         it.id = hashlib.sha1(f"{base}|{n}".encode("utf-8", "replace")).hexdigest()[:12]

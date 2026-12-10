@@ -136,13 +136,15 @@ def recommend(it: Item) -> tuple[str, str]:
     if it.pinned:
         return "keep", "pinned tab"
     close: list[str] = []
-    close.extend(it.temp_reasons)
+    close.extend(r for r in it.temp_reasons if r != R_EMPTY)
     if it.dup_group and not it.dup_primary:
         close.append(f"duplicate tab ({it.dup_size} open copies)")
     if it.bookmarked:
         close.append("already bookmarked (safe to close)")
     if close:
         return "close", "; ".join(close)
+    if R_EMPTY in it.temp_reasons:
+        return "review", "empty title: intent needs review"
     if it.stale_days is not None:
         return "review", f"not opened in {it.stale_days} days"
     return "keep", "no issues found"
