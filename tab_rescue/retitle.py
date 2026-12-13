@@ -41,7 +41,7 @@ def run(out_dir: Path, log=print) -> dict:
     provenance = reconcile.sources(inv["items"])
     keys = {rt.key(it) for it in changed}
     stale = [k for k in keys if k in cache and k not in applied
-             and cache[k].get("source_fingerprint") != reconcile.fingerprint(provenance[k.split("|", 1)[1]])]
+             and not reconcile.matches(provenance[k.split("|", 1)[1]], cache[k].get("source_fingerprint"))]
     for k in stale:
         del cache[k]
     rt.write_json(cache_path, cache)

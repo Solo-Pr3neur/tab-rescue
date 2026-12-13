@@ -649,7 +649,68 @@ class LastExportTests(unittest.TestCase):
         self.assertEqual(d["s"]["f"], "Psychology")
 
 
+    def test_server_export_folder_counts_and_the_newest_file_wins(self):
+        import os
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as out:
+            downloads, exports = Path(home) / "Downloads", Path(out) / "exports"
+            downloads.mkdir()
+            exports.mkdir()
+            def write(path, route, mtime):
+                path.write_text(json.dumps({"scanId": "s1", "decisions": [{"id": "a", "route": route}]}))
+                os.utime(path, (mtime, mtime))
+            write(downloads / "tab-rescue-decisions.json", "learn", 1000)
+            write(exports / "decisions-20261210T100000.json", "drop", 2000)
+            with mock.patch.object(Path, "home", return_value=Path(home)):
+                self.assertTrue(report.last_export("s1")["a"].startswith("learn|"))       # Downloads only
+                self.assertTrue(report.last_export("s1", Path(out))["a"].startswith("drop|"))  # server export is newer
+                write(downloads / "tab-rescue-decisions(1).json", "keep", 3000)
+                self.assertTrue(report.last_export("s1", Path(out))["a"].startswith("keep|"))
+                self.assertEqual(report.last_export("other-scan", Path(out)), {})
+
+
 class ReconcileTests(unittest.TestCase):
+    def test_tab_title_or_window_change_is_not_a_context_change(self):
+        old = mk("https://example.org/a", "Old title", window="1")
+        state = {rt.key(old): {"route": "learn", "field": "Psychology",
+                               "source_fingerprint": reconcile.fingerprint(reconcile.sources([old])[old["norm_url"]])}}
+        retitled = dict(old, title="New title", window="2")
+        link = reconcile.build([retitled], [old], {}, state)["links"][old["norm_url"]]
+        self.assertEqual(link["status"], "previously-handled")
+        self.assertEqual(link["sources"][0]["title"], "New title")   # kept as context
+        moved_profile = dict(old, profile="Other")
+        self.assertEqual(reconcile.build([moved_profile], [old], {}, state)["links"][old["norm_url"]]["status"],
+                         "changed-context")
+
+    def test_bookmark_title_change_still_counts(self):
+        old = mk("https://example.org/b", "Old name", kind=KIND_BOOKMARK, folder="Dump")
+        renamed = dict(old, title="New name")
+        state = {rt.key(old): {"route": "learn"}}
+        self.assertEqual(reconcile.build([renamed], [old], {}, state)["links"][old["norm_url"]]["status"],
+                         "changed-context")
+
+    def test_records_with_the_older_full_fingerprint_are_still_recognised(self):
+        old = mk("https://example.org/c", "Title")
+        entries = reconcile.sources([old])[old["norm_url"]]
+        state = {rt.key(old): {"route": "learn", "source_fingerprint": reconcile.content_fingerprint(entries)}}
+        self.assertEqual(reconcile.build([old], [old], {}, state)["links"][old["norm_url"]]["status"],
+                         "previously-handled")
+        self.assertTrue(reconcile.matches(entries, reconcile.content_fingerprint(entries)))
+        self.assertFalse(reconcile.matches(entries, "something else"))
+
+    def test_rebuild_indexes_records_by_link(self):
+        import time
+        items = [mk(f"https://example.org/p{i}", f"T{i}") for i in range(200)]
+        items = [dict(items[i % 200], url=f"https://example.org/p{i}", norm_url=f"example.org/p{i}") for i in range(5000)]
+        applied = {f"tab|example.org/p{i}": {"route": "learn"} for i in range(0, 5000, 2)}
+        routes = {f"tab|example.org/p{i}": {"route": "drop"} for i in range(1, 5000, 2)}
+        start = time.perf_counter()
+        result = reconcile.build(items, [], routes, applied)
+        elapsed = time.perf_counter() - start
+        self.assertEqual(result["summary"]["previously-handled"], 2500)
+        self.assertEqual(result["summary"]["previously-proposed"], 2500)
+        self.assertLess(elapsed, 2.0, f"5k links took {elapsed:.2f}s")
+
     def test_legacy_missing_profile_path_does_not_invent_a_context_change(self):
         old = mk("https://example.org/a", "A", folder="Dump")
         current = dict(old, profile_path="/profiles/original")
@@ -819,7 +880,11 @@ class HandoffTests(unittest.TestCase):
             self.assertEqual(cache[entry["key"]]["model"], "gpt-6.1-sol")
             self.assertEqual(cache[entry["key"]]["method"], "agent-handoff")
             self.assertEqual(cache[entry["key"]]["request_id"], packet["request_id"])
-            self.assertEqual(cache[entry["key"]]["source_fingerprint"], entry["source_fingerprint"])
+            # The cache keeps the identity fingerprint (stable across tab title changes); the packet the model
+            # read is checked against its full content, title included.
+            entries = reconcile.sources(self.inv["items"])[entry["key"].partition("|")[2]]
+            self.assertEqual(cache[entry["key"]]["source_fingerprint"], reconcile.fingerprint(entries))
+            self.assertEqual(entry["source_fingerprint"], reconcile.content_fingerprint(entries))
         snapshot = self.out / "agent-routing" / (packet["request_id"] + ".previous-routes.json")
         self.assertEqual(rt.read_json(snapshot), prior)
         self.assertEqual(handoff.import_batch(response, self.inv, self.c, self.cfg, self.out, model="gpt-6.1-sol"), 0)
