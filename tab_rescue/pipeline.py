@@ -31,7 +31,7 @@ def check_decisions(inv: dict, data) -> list[dict]:
         if not it or d.get("norm") != it["norm_url"] or d.get("url") != it["url"] or d.get("kind") != it["kind"]:
             raise Rejected("A decision does not match the current inventory. Export it again from the current page.")
         entries = provenance[it["norm_url"]]
-        if d.get("source_fingerprint") and d["source_fingerprint"] != reconcile.fingerprint(entries):
+        if d.get("source_fingerprint") and not reconcile.matches(entries, d["source_fingerprint"]):
             raise Rejected("Source context changed since these decisions were exported. Review and export again.")
         checked.append({**d, "sources": entries, "source_fingerprint": reconcile.fingerprint(entries)})
     return checked

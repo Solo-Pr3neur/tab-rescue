@@ -32,7 +32,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from .route import Context, read_json, write_json, reference_target
-from . import inbox_md, learning
+from . import inbox_md, learning, reconcile
 
 TAG = "Written by tab-rescue."
 INBOX_SECTION = "Tabs"           # tab-rescue's section of each project's INBOX.md (inbox_md.py)
@@ -209,7 +209,8 @@ def apply(decisions: list[dict], ctx: Context, yt, out_dir: Path, *, inbox: str 
                         ((prev or {}).get("copies") or {}).get(copy_id) or ((prev or {}).get("copies") or {}).get("*") or prev)
         if matching and same_decision(matching, d) and k not in (rewrite or set()):
             known = matching.get("source_fingerprint", (prev or {}).get("source_fingerprint"))
-            if d.get("source_fingerprint") and d["source_fingerprint"] != known:
+            if (d.get("source_fingerprint") and d["source_fingerprint"] != known
+                    and not (d.get("sources") and reconcile.matches(d["sources"], known))):
                 new_state[k] = {**prev, "sources": d.get("sources", []),
                                 "source_fingerprint": d["source_fingerprint"], "context_updated": today,
                                 "previous_decisions": [*prev.get("previous_decisions", []),

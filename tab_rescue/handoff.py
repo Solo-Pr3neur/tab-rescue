@@ -59,7 +59,7 @@ def _review_feedback(path: Path, inv: dict, ctx: rt.Context, cfg: dict, cache: d
             raise ValueError("Feedback candidate is protected, applied or no longer eligible")
         if cache.get(rt.key(it), {}).get("feedback_digest") == digest:
             continue
-        if (candidate.get("source_fingerprint") != reconcile.fingerprint(provenance[it["norm_url"]])
+        if (not reconcile.matches(provenance[it["norm_url"]], candidate.get("source_fingerprint"))
             or candidate.get("proposal") != rendered[it["id"]]):
             raise ValueError("Feedback source context or proposal changed; export feedback again")
         if rt.key(it) in selected:
@@ -121,7 +121,7 @@ def export_batch(inv: dict, ctx: rt.Context, cfg: dict, out_dir: Path, *,
     manifest = {
         "version": 1, "scan_id": inv["scan_id"], "created": dt.datetime.now().astimezone().isoformat(),
         "context_digest": _context_digest(ctx, cfg),
-        "items": [{"i": i, "key": rt.key(it), "source_fingerprint": reconcile.fingerprint(it["sources"]),
+        "items": [{"i": i, "key": rt.key(it), "source_fingerprint": reconcile.content_fingerprint(it["sources"]),
                    "cache_digest": _digest(cache.get(rt.key(it)))} for i, it in enumerate(batch)],
     }
     schema = {**rt.SCHEMA, "required": [*rt.SCHEMA["required"], "request_id"],
@@ -231,7 +231,7 @@ def import_batch(response: dict, inv: dict, ctx: rt.Context, cfg: dict, out_dir:
     updated = {}
     for entry in manifest["items"]:
         it = current.get(entry["key"])
-        if it is None or reconcile.fingerprint(it["sources"]) != entry["source_fingerprint"]:
+        if it is None or reconcile.content_fingerprint(it["sources"]) != entry["source_fingerprint"]:
             raise ValueError("Item eligibility or source context changed; export a new batch")
         previous = cache.get(entry["key"])
         if previous and previous.get("request_id") == request_id:

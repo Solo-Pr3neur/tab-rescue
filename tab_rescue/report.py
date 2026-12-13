@@ -155,12 +155,22 @@ def apply_command() -> str:
     return ("~" + path[len(home):] if path.startswith(home + "/") else path) + " apply"
 
 
-def last_export(sid: str) -> dict:
+def export_files(out_dir: Path | None = None) -> list[Path]:
+    """Exported decisions, oldest first: the browser's downloads and, with ``out_dir``, the review server's
+    <out>/exports/decisions-*.json (the server saves them there when you apply from the page)."""
+    files = list((Path.home() / "Downloads").glob("tab-rescue-decisions*.json"))
+    if out_dir is not None:
+        files += (Path(out_dir) / "exports").glob("decisions-*.json")
+    return sorted(files, key=lambda p: p.stat().st_mtime)
+
+
+def last_export(sid: str, out_dir: Path | None = None) -> dict:
     """id -> "route|target|field" from the newest exported decisions of this scan.
 
     The page compares it with the current proposal: an item accepted before the proposal changed
-    (a re-route, a merged field) is asked again instead of being exported silently."""
-    files = sorted((Path.home() / "Downloads").glob("tab-rescue-decisions*.json"), key=lambda p: p.stat().st_mtime)
+    (a re-route, a merged field) is asked again instead of being exported silently.
+    Looks in ~/Downloads and, with ``out_dir``, in the server's export folder; the newest file wins."""
+    files = export_files(out_dir)
     for f in reversed(files):
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
@@ -218,7 +228,7 @@ def page_payload(out_dir: Path, ctx=None, inv: dict | None = None) -> dict:
     write_json(out_dir / "reconciliation.json", rec)
     cfg = load_config()
     payload = build_payload(inv["items"], inv["clusters"], inv["summary"], inv["cluster_method"], inv["scan_id"],
-                            routes, applied, ctx, cfg, last_export(inv["scan_id"]), rec)
+                            routes, applied, ctx, cfg, last_export(inv["scan_id"], out_dir), rec)
     payload["sourceWarnings"] = [message for source in inv.get("sources", [])
                                  for message in source.get("warnings", [])]
     handoffs = (read_json(out_dir / "handoffs.json").get("github") or {})
